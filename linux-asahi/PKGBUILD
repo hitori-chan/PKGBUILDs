@@ -1,9 +1,9 @@
 # Maintainer: hitori-chan <hitori1403@gmail.com>
 
 _tree=linux
-_commit=7d9554fa0a74efdc4f3cf2c03f54a8447c3dba91
+_commit=b6b034682ddd08b12e7dd3090233c8e354fdc4d1
 _kver=7.3.3
-_rev=197
+_rev=198
 pkgrel=1
 
 _m1n1_version=1.9.9
