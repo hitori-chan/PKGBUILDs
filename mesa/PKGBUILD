@@ -26,9 +26,9 @@ pkgname=(
   mesa-docs
 )
 _tree=mesa
-_commit=3b86be10e88bdd1b5f48e5f9f0a9f3cbb46f7636
+_commit=4e496989e0003800fc0bfc60f8c90556d2835582
 _srcname=mesa-$_commit
-pkgver=27.0.0_devel.r322.g${_commit::11}
+pkgver=27.0.0_devel.r323.g${_commit::11}
 pkgrel=1
 epoch=1
 pkgdesc="Open-source OpenGL drivers"
