@@ -3,7 +3,7 @@
 
 pkgname=hyprlock
 pkgver=0.9.7
-pkgrel=2.1
+pkgrel=2.2
 pkgdesc='hyprland’s GPU-accelerated screen locking utility'
 arch=(aarch64)
 url="https://github.com/hyprwm/$pkgname"
