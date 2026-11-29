@@ -1,15 +1,15 @@
 # Maintainer: hitori-chan <hitori1403@gmail.com>
 
-_ge=GE-Proton11-14
+_ge=GE-Proton11-15
 _tag=$_ge-m3.1
-_wine=a47c73f52fd7b2efafc1c560710f3a5099ae51e0
-_fex=490bb02f6e6b7b50f17049e5bb254bd5a6a2b779
+_wine=0be231deb686bc9c9dd15dae836baa5b3b02150e
+_fex=d663eb8ed82f76b40a20d35b886f17e9f5b067a0
 _staging=6cc805ea57132eeaf44764e9213823c9b8d0d300
 _mingw=llvm-mingw-20261020-ucrt-ubuntu-22.04-aarch64
 _dxvk=v3.2
 pkgname=proton-ge-custom
-pkgver=11.14
-pkgrel=2
+pkgver=11.15
+pkgrel=1
 pkgdesc='GE-Proton on a 16K kernel with per-process page sizes (P3S): its aarch64 release, Wine as a 4K process, our fixes'
 arch=('aarch64')
 url='https://github.com/hitori-chan/proton-ge-custom'
@@ -24,8 +24,8 @@ source=("https://github.com/GloriousEggroll/proton-ge-custom/releases/download/$
         "FEX::git+https://github.com/FEX-Emu/FEX.git#commit=$_fex"
         "dxvk::git+https://github.com/doitsujin/dxvk.git#tag=$_dxvk"
         "https://github.com/mstorsjo/llvm-mingw/releases/download/20261020/$_mingw.tar.xz")
-sha256sums=('f6353f4417bd8c1148d7db18bc383d8e2c59c403e367425fd8b9daaaecc2fad8'
-            '7f075a80d9184afc98b69d545a481e62ab845500ba078747a73f525e297d1b89'
+sha256sums=('c8aa74e4e6e5d374f3af60123b72eeadf981b5a4216b2d21a1c5b44b507a313f'
+            '5ff0fb60ed1a7012a0ec83a6f8ce4c224109903c65c069f8a3355657d8513dec'
             'SKIP'
             'SKIP'
             'SKIP'
@@ -45,14 +45,15 @@ prepare() {
         echo "a patch failed:"; find wine FEX -name '*.rej'; return 1
     fi
 
-    # DXVK as it ships (3.2 is past GE-Proton11-14's 3.1.1-174), with GE's patches to it, by its section's markers
+    # DXVK as GE-Proton11-15 pins it (v3.2), with GE's patches to it, by its section's markers; its submodules first:
+    # the dxbc-spirv patches change files in subprojects/dxbc-spirv
+    git -C dxvk submodule update --init --recursive --depth 1
     { sed -n '1,/^### (1) PREP SECTION ###$/p' $pp; sed -n '/^    pushd dxvk$/,/^    popd$/p' $pp; } > prep-dxvk.sh
     grep -q '^    pushd dxvk$' prep-dxvk.sh || { echo "prep-dxvk.sh: no DXVK section in GE's script"; return 1; }
     bash prep-dxvk.sh
     if find dxvk -name '*.rej' | grep -q .; then
         echo "a DXVK patch failed:"; find dxvk -name '*.rej'; return 1
     fi
-    git -C dxvk submodule update --init --recursive --depth 1
 
     cd wine
     find . -name '*.orig' -delete
@@ -104,7 +105,7 @@ package() {
     install -d "${d%/*}"
     cp -a "$_ge-aarch64" "$d"
     sed -i "s/$_ge-aarch64/$_ge-p3s/g" "$d/compatibilitytool.vdf"
-    # GE's release ships its source's proton unchanged (11-12 compared): the fork's adds the installers' full x87
+    # GE's release ships its source's proton unchanged (11-12 and 11-15 compared): the fork's adds the installers' full x87
     install -m 755 "proton-ge-custom-$_tag/proton" "$d/proton"
 
     local w="$d/files/lib/wine"
