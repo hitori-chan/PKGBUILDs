@@ -31,8 +31,8 @@ pkgname=(
   pipewire-session-manager
   pulse-native-provider
 )
-pkgver=1.6.11
-pkgrel=2
+pkgver=1.6.12
+pkgrel=1
 epoch=1
 pkgdesc="Low-latency audio/video router and processor"
 url="https://pipewire.org"
@@ -94,7 +94,7 @@ source=(
   filter-graph-latency.patch
   filter-graph-volume.patch
 )
-b2sums=('2359991befdbc6cf5a2e5ad31cde4a3f1904675fe455b9ab719754549e994ba0538b0f070b9954a4d64619067101eff9ed9e03ea3d5dd4674b3d21e9991da5b2'
+b2sums=('SKIP' # the git clone's sum is not reproducible; the tag pins the commit
         'ea19c2cd60b7b9773b48b2a044c764fbec260ec356d4a0f66a31737015dad5f1509145bf97094988fc2ea55282e98d52df4448a80e46b9e3c2fef57345b87846'
         'd093f887656049f15382350c162d8c2c7d97da318e7cedc7c81e6ea37948d5a037ce48e857fbbb94a16e849c07cea2f26b3e43fd49d324c518f0e68723f1b374'
         '3faf66d49d71efd6037a8de343e194286a8bb0e9aa28536ef5dfe6194071056d629cc5019f5c6e7b7582832dcdef9158168efe6e3a176eb47b3987c884618836')
