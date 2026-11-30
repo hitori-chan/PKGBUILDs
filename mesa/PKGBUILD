@@ -26,9 +26,9 @@ pkgname=(
   mesa-docs
 )
 _tree=mesa
-_commit=c453f0f45185c6d058298c0760a419e69645d962
+_commit=96623df2ed28bbd7a6c1b943b3ea4560526cd880
 _srcname=mesa-$_commit
-pkgver=27.0.0_devel.r332.g${_commit::11}
+pkgver=27.0.0_devel.r333.g${_commit::11}
 pkgrel=1
 epoch=1
 pkgdesc="Open-source OpenGL drivers"
@@ -200,7 +200,9 @@ build() {
     -D android-libbacktrace=disabled
     -D b_ndebug=true
     -D freedreno-kmds=msm,virtio
-    -D gallium-drivers=all
+    # all but earthqaic_experimental (r333's tree adds it to all): Qualcomm's Cloud AI cards, a Hexagon program
+    # built through llvm-sys 201 (LLVM 20) against Arch's LLVM 23
+    -D gallium-drivers=r300,r600,radeonsi,crocus,v3d,vc4,freedreno,etnaviv,i915,nouveau,svga,tegra,virgl,lima,panfrost,llvmpipe,softpipe,iris,zink,d3d12,asahi,rocket,ethosu
     -D gallium-extra-hud=true
     -D gallium-mediafoundation=disabled
     -D gallium-rusticl-enable-drivers=asahi,freedreno,panfrost,radeonsi
