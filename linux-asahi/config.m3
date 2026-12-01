@@ -28,3 +28,5 @@ CONFIG_ANON_VMA_NAME=y
 CONFIG_HID_APPLE_ACTUATOR=m
 # macOS's power modes (Automatic, High Power) as a platform profile, through the SMC's zETM
 CONFIG_MACSMC_PROFILE=y
+# userfaultfd, as Arch's own kernel has it (QEMU, CRIU; P3S's uffd paths and their selftests)
+CONFIG_USERFAULTFD=y
