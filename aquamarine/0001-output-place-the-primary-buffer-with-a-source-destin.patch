@@ -11,17 +11,17 @@ so the display scales a video buffer instead of the renderer. setBuffer()
 resets the placement; the legacy and Wayland backends refuse all but the
 default one.
 ---
- include/aquamarine/backend/DRM.hpp        | 18 ++++++-
+ include/aquamarine/backend/DRM.hpp        | 18 +++++++-
  include/aquamarine/backend/drm/Atomic.hpp |  2 +-
  include/aquamarine/output/Output.hpp      | 21 +++++++++
  src/backend/Wayland.cpp                   |  9 ++++
  src/backend/drm/DRM.cpp                   |  7 ++-
  src/backend/drm/Props.cpp                 | 13 ++++++
  src/backend/drm/Props.hpp                 |  1 +
- src/backend/drm/impl/Atomic.cpp           | 57 +++++++++++++++++++----
+ src/backend/drm/impl/Atomic.cpp           | 55 ++++++++++++++++++-----
  src/backend/drm/impl/Legacy.cpp           |  7 +++
  src/output/Output.cpp                     |  7 ++-
- 10 files changed, 128 insertions(+), 14 deletions(-)
+ 10 files changed, 126 insertions(+), 14 deletions(-)
 
 diff --git a/include/aquamarine/backend/DRM.hpp b/include/aquamarine/backend/DRM.hpp
 index a3a1653..5051056 100644
@@ -68,10 +68,10 @@ index a3a1653..5051056 100644
  
          union UDRMConnectorProps {
 diff --git a/include/aquamarine/backend/drm/Atomic.hpp b/include/aquamarine/backend/drm/Atomic.hpp
-index 735f95d..15c8a82 100644
+index 7614f41..c53b0af 100644
 --- a/include/aquamarine/backend/drm/Atomic.hpp
 +++ b/include/aquamarine/backend/drm/Atomic.hpp
-@@ -44,7 +44,7 @@ namespace Aquamarine {
+@@ -43,7 +43,7 @@ namespace Aquamarine {
          bool         addRaw(uint32_t id, uint32_t prop, uint64_t val) noexcept;
          SAsyncResult submitAsync(int drmFD, uint32_t flags, uint64_t commitID) noexcept;
          void         planeProps(Hyprutils::Memory::CSharedPointer<SDRMPlane> plane, Hyprutils::Memory::CSharedPointer<CDRMFB> fb, uint32_t crtc, Hyprutils::Math::Vector2D pos,
@@ -161,10 +161,10 @@ index ad126b5..56ea948 100644
          pixelSize = STATE.customMode->pixelSize;
      else if (STATE.mode)
 diff --git a/src/backend/drm/DRM.cpp b/src/backend/drm/DRM.cpp
-index aa61653..ee214be 100644
+index 8fc79c0..386f5f7 100644
 --- a/src/backend/drm/DRM.cpp
 +++ b/src/backend/drm/DRM.cpp
-@@ -1655,6 +1655,9 @@ bool Aquamarine::SDRMPlane::init(drmModePlane* plane) {
+@@ -1653,6 +1653,9 @@ bool Aquamarine::SDRMPlane::init(drmModePlane* plane) {
      if (props.values.color_range)
          getDRMPlaneColorRange(backend->gpu->fd, props.values.color_range, &colorRange);
  
@@ -174,7 +174,7 @@ index aa61653..ee214be 100644
      if (!getDRMProp(backend->gpu->fd, id, props.values.type, &type))
          return false;
  
-@@ -2842,8 +2845,10 @@ bool Aquamarine::CDRMOutput::commitState(bool onlyTest) {
+@@ -2839,8 +2842,10 @@ bool Aquamarine::CDRMOutput::commitState(bool onlyTest) {
      // so drivers without plane scaling (e.g. virtio-gpu) reject stale-size buffers,
      // making larger modes unreachable.
      // If the consumer already reconfigured the swapchain to the new size, attach a fresh buffer from it.
@@ -237,7 +237,7 @@ index 6b5a626..3aabc6d 100644
      void* getDRMPropBlob(int fd, uint32_t obj, uint32_t prop, size_t* ret_len);
      char* getDRMPropEnum(int fd, uint32_t obj, uint32_t prop_id);
 diff --git a/src/backend/drm/impl/Atomic.cpp b/src/backend/drm/impl/Atomic.cpp
-index 4bd5a2b..80d1bea 100644
+index e014aea..79b403b 100644
 --- a/src/backend/drm/impl/Atomic.cpp
 +++ b/src/backend/drm/impl/Atomic.cpp
 @@ -1,5 +1,6 @@
@@ -339,32 +339,16 @@ index 4bd5a2b..80d1bea 100644
  
          if (connector->output->supportsExplicit && (data.committed & COutputState::AQ_OUTPUT_STATE_EXPLICIT_IN_FENCE) && STATE.explicitInFence >= 0)
              add(connector->crtc->primary->id, connector->crtc->primary->props.values.in_fence_fd, STATE.explicitInFence);
-@@ -462,6 +496,7 @@ void Aquamarine::CDRMAtomicImpl::finalizeAsync(CDRMAtomicRequest& request, SP<SD
-     connector->atomic.crtcID      = data.atomic.crtcID;
-     connector->atomic.propsCached = true;
-     connector->atomic.colorRange  = data.outputState.colorRange;
-+    connector->atomic.placement   = data.outputState.bufferPlacement;
-     connector->atomic.vrrEnabled  = data.outputState.adaptiveSync;
-     connector->output->vrrActive  = data.outputState.adaptiveSync;
-     if (data.atomic.ctmd)
-@@ -646,6 +681,7 @@ bool Aquamarine::CDRMAtomicImpl::commit(Hyprutils::Memory::CSharedPointer<SDRMCo
-                 connector->atomic.crtcID      = data.atomic.crtcID;
-                 connector->atomic.propsCached = true;
-                 connector->atomic.colorRange  = data.outputState.colorRange;
-+                connector->atomic.placement   = data.outputState.bufferPlacement;
-                 if (data.atomic.ctmd)
-                     connector->crtc->atomic.ctmStateKnown = true;
- 
-@@ -695,6 +731,7 @@ bool Aquamarine::CDRMAtomicImpl::commit(Hyprutils::Memory::CSharedPointer<SDRMCo
-             connector->atomic.crtcID      = data.atomic.crtcID;
-             connector->atomic.propsCached = true;
-             connector->atomic.colorRange  = data.outputState.colorRange;
-+            connector->atomic.placement   = data.outputState.bufferPlacement;
-             if (data.atomic.ctmd)
-                 connector->crtc->atomic.ctmStateKnown = true;
-         }
+@@ -437,6 +471,7 @@ void Aquamarine::CDRMAtomicRequest::apply(SDRMConnectorCommitData& data) {
+     conn->atomic.crtcID      = data.atomic.crtcID;
+     conn->atomic.propsCached = true;
+     conn->atomic.colorRange  = data.outputState.colorRange;
++    conn->atomic.placement   = data.outputState.bufferPlacement;
+     conn->atomic.vrrEnabled  = data.enabled && data.mainFB && data.outputState.adaptiveSync;
+     if (conn->output)
+         conn->output->vrrActive = conn->atomic.vrrEnabled;
 diff --git a/src/backend/drm/impl/Legacy.cpp b/src/backend/drm/impl/Legacy.cpp
-index 5c30486..1d9305d 100644
+index e2ad670..01a71bd 100644
 --- a/src/backend/drm/impl/Legacy.cpp
 +++ b/src/backend/drm/impl/Legacy.cpp
 @@ -4,6 +4,7 @@

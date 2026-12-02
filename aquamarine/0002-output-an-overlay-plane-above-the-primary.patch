@@ -76,10 +76,10 @@ index 5051056..78178cc 100644
          void                                           parseTileInfo();
          void                                           releaseFBBuffer(const Hyprutils::Memory::CSharedPointer<CDRMFB> fb);
 diff --git a/include/aquamarine/backend/drm/Atomic.hpp b/include/aquamarine/backend/drm/Atomic.hpp
-index 15c8a82..09a56b6 100644
+index c53b0af..f41f35b 100644
 --- a/include/aquamarine/backend/drm/Atomic.hpp
 +++ b/include/aquamarine/backend/drm/Atomic.hpp
-@@ -39,6 +39,7 @@ namespace Aquamarine {
+@@ -38,6 +38,7 @@ namespace Aquamarine {
          bool         restateConnectors(Hyprutils::Memory::CSharedPointer<SDRMConnector> self);
          void         addConnectorModeset(Hyprutils::Memory::CSharedPointer<SDRMConnector> connector, SDRMConnectorCommitData& data);
          void         addConnectorCursor(Hyprutils::Memory::CSharedPointer<SDRMConnector> connector, SDRMConnectorCommitData& data);
@@ -169,10 +169,10 @@ index 56ea948..dd051ae 100644
      }
  
 diff --git a/src/backend/drm/DRM.cpp b/src/backend/drm/DRM.cpp
-index ee214be..73d5d3c 100644
+index 386f5f7..d12c94d 100644
 --- a/src/backend/drm/DRM.cpp
 +++ b/src/backend/drm/DRM.cpp
-@@ -690,6 +690,9 @@ void Aquamarine::CDRMBackend::restoreAfterVT() {
+@@ -688,6 +688,9 @@ void Aquamarine::CDRMBackend::restoreAfterVT() {
          if (data.cursorFB && (data.cursorFB->dead || data.cursorFB->buffer->dmabuf().modifier == DRM_FORMAT_MOD_INVALID))
              data.cursorFB = nullptr;
  
@@ -182,7 +182,7 @@ index ee214be..73d5d3c 100644
          backend->log(AQ_LOG_DEBUG,
                       std::format("drm: Restoring crtc {} with clock {} hdisplay {} vdisplay {} vrefresh {}", c->crtc->id, data.modeInfo.clock, data.modeInfo.hdisplay,
                                   data.modeInfo.vdisplay, data.modeInfo.vrefresh));
-@@ -1724,6 +1727,14 @@ bool Aquamarine::SDRMPlane::init(drmModePlane* plane) {
+@@ -1722,6 +1725,14 @@ bool Aquamarine::SDRMPlane::init(drmModePlane* plane) {
              CRTC->cursor = self.lock();
              break;
          }
@@ -197,7 +197,7 @@ index ee214be..73d5d3c 100644
      }
  
      return true;
-@@ -1876,6 +1887,7 @@ void Aquamarine::SDRMConnector::releaseFBReferences(DRMFBList* deferred) {
+@@ -1874,6 +1885,7 @@ void Aquamarine::SDRMConnector::releaseFBReferences(DRMFBList* deferred) {
      if (crtc) {
          clearPlane(crtc->primary);
          clearPlane(crtc->cursor);
@@ -205,7 +205,7 @@ index ee214be..73d5d3c 100644
          crtc->pendingCursor.reset();
      }
  
-@@ -2206,7 +2218,7 @@ bool Aquamarine::SDRMConnector::commitState(SDRMConnectorCommitData& data) {
+@@ -2204,7 +2216,7 @@ bool Aquamarine::SDRMConnector::commitState(SDRMConnectorCommitData& data) {
  
          applyCommit(data);
          if (!(data.flags & DRM_MODE_PAGE_FLIP_EVENT))
@@ -214,7 +214,7 @@ index ee214be..73d5d3c 100644
  
          for (const auto& fb : data.retiredFBs)
              releaseFBBuffer(fb);
-@@ -2268,6 +2280,31 @@ void Aquamarine::SDRMConnector::applyCommit(SDRMConnectorCommitData& data) {
+@@ -2266,6 +2278,31 @@ void Aquamarine::SDRMConnector::applyCommit(SDRMConnectorCommitData& data) {
              crtc->pendingCursor.reset();
      }
  
@@ -246,7 +246,7 @@ index ee214be..73d5d3c 100644
      if (data.committed & COutputState::AQ_OUTPUT_STATE_MODE)
          refresh = calculateRefresh(data.modeInfo);
  
-@@ -2334,7 +2371,7 @@ void Aquamarine::SDRMConnector::setCRTC(SP<SDRMCRTC> newCRTC) {
+@@ -2332,7 +2369,7 @@ void Aquamarine::SDRMConnector::setCRTC(SP<SDRMCRTC> newCRTC) {
      crtc = newCRTC;
  }
  
@@ -255,7 +255,7 @@ index ee214be..73d5d3c 100644
      DRMFBList  retired;
      const auto presentPlane = [&retired](const SP<SDRMPlane>& plane) {
          if (!plane || !plane->backSet)
-@@ -2351,6 +2388,8 @@ void Aquamarine::SDRMConnector::onPresent(bool primary, bool cursor, DRMFBList*
+@@ -2349,6 +2386,8 @@ void Aquamarine::SDRMConnector::onPresent(bool primary, bool cursor, DRMFBList*
          presentPlane(crtc->primary);
      if (cursor)
          presentPlane(crtc->cursor);
@@ -264,7 +264,7 @@ index ee214be..73d5d3c 100644
  
      if (deferred) {
          for (auto& fb : retired)
-@@ -2516,6 +2555,10 @@ bool Aquamarine::CDRMOutput::prepareAsyncCommitData(const COutputState::CSnapsho
+@@ -2514,6 +2553,10 @@ bool Aquamarine::CDRMOutput::prepareAsyncCommitData(const COutputState::CSnapsho
      if (data.cursorFB && (data.cursorFB->dead || data.cursorFB->buffer->dmabuf().modifier == DRM_FORMAT_MOD_INVALID))
          data.cursorFB.reset();
  
@@ -275,7 +275,7 @@ index ee214be..73d5d3c 100644
      const auto MODE = STATE.mode ? STATE.mode : STATE.customMode;
      if (!MODE)
          return false;
-@@ -2824,6 +2867,26 @@ bool Aquamarine::CDRMOutput::commitState(bool onlyTest) {
+@@ -2821,6 +2864,26 @@ bool Aquamarine::CDRMOutput::commitState(bool onlyTest) {
          }
      }
  
@@ -302,7 +302,7 @@ index ee214be..73d5d3c 100644
      if (COMMITTED & COutputState::eOutputStateProperties::AQ_OUTPUT_STATE_HDR)
          data.hdrMetadata = STATE.hdrMetadata;
  
-@@ -3093,6 +3156,16 @@ const SCursorPlaneSizeHints& Aquamarine::CDRMOutput::cursorPlaneSizeHints() cons
+@@ -3090,6 +3153,16 @@ const SCursorPlaneSizeHints& Aquamarine::CDRMOutput::cursorPlaneSizeHints() cons
      return connector->crtc->cursor->sizeHints;
  }
  
@@ -320,7 +320,7 @@ index ee214be..73d5d3c 100644
      return connector->status == DRM_MODE_CONNECTED && connector->crtc && connector->crtc->cursor && !connector->crtc->cursor->formats.empty();
  }
 diff --git a/src/backend/drm/impl/Atomic.cpp b/src/backend/drm/impl/Atomic.cpp
-index 80d1bea..6313551 100644
+index 79b403b..db31f89 100644
 --- a/src/backend/drm/impl/Atomic.cpp
 +++ b/src/backend/drm/impl/Atomic.cpp
 @@ -87,6 +87,8 @@ bool Aquamarine::CDRMAtomicRequest::restateConnectors(SP<SDRMConnector> self) {
@@ -369,7 +369,7 @@ index 80d1bea..6313551 100644
      static auto flagsToStr = [](uint32_t flags) {
          std::ostringstream result;
 diff --git a/src/backend/drm/impl/Legacy.cpp b/src/backend/drm/impl/Legacy.cpp
-index 1d9305d..f58b10a 100644
+index 01a71bd..116096c 100644
 --- a/src/backend/drm/impl/Legacy.cpp
 +++ b/src/backend/drm/impl/Legacy.cpp
 @@ -151,6 +151,11 @@ bool Aquamarine::CDRMLegacyImpl::testInternal(Hyprutils::Memory::CSharedPointer<
