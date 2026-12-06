@@ -1,0 +1,55 @@
+# Maintainer: hitori-chan <hitori1403@gmail.com>
+
+# The x86_64 libraries the official Spotify client needs and FEX's root
+# filesystem lacks, as an erofs overlay that FEX-Emu's fex-rootfs.service
+# stacks over it (its pacman hook remounts it on install, upgrade and remove).
+pkgname=spotify-fex-overlay
+pkgver=2
+pkgrel=2
+pkgdesc='x86_64 tray and PipeWire libraries for Spotify under FEX-Emu (a root filesystem overlay)'
+arch=('aarch64')
+url='https://archlinux.org/packages/'
+license=('LGPL-2.1-only' 'LGPL-3.0-only' 'GPL-3.0-only' 'MIT')
+depends=('FEX-Emu' 'fex-emu-rootfs-arch')
+makedepends=('erofs-utils' 'libarchive')
+
+_pkgs=(
+  ayatana-ido-0.10.4-1
+  libayatana-appindicator-0.6.1-1
+  libayatana-indicator-0.9.5-1
+  libdbusmenu-glib-18.10.20180917-2
+  libdbusmenu-gtk3-18.10.20180917-2
+  # the full library: the root filesystem's 1.6.2 has no SPA audioconvert,
+  # so Spotify cannot play
+  libpipewire-1:1.6.12-1
+)
+source=()
+noextract=()
+for _p in "${_pkgs[@]}"; do
+  _n=${_p%-*}
+  _n=${_n%-*}
+  _f=${_p/:/-}-x86_64.pkg.tar.zst
+  # the Arch Linux Archive keeps every version; the mirrors only the latest
+  source+=("$_f::https://archive.archlinux.org/packages/${_n:0:1}/$_n/$_p-x86_64.pkg.tar.zst")
+  noextract+=("$_f")
+done
+sha256sums=('394bf0a6c90cfaaa8e1ea5b4545637a1c70765b8a0036f69224242206832b6c7'
+            'b903f60cb7e954c95f53850d41ca5c6d11beeb8650d187d7ea75751b0551c217'
+            '33de4365b572e3ac03a9058019834110c7521bda2241b8e4574d34a7d20c2d8f'
+            'cd95a3dd2ab7de4a1f0295bcdbe4db1ae7b35771e195faf2696bc94659c6bd60'
+            '4b5ce5d42a2357ddc6924259df2579f4f231813fdf6fe42f00059bfe75d8b10d'
+            '5369c9a0421dcb4914efbafd786b02647907ae1a135eb7e0ebc4c2d6d41eb334')
+
+build() {
+  rm -rf root
+  mkdir -p root/usr/lib
+  for _p in "${_pkgs[@]}"; do
+    bsdtar -xf "${_p/:/-}-x86_64.pkg.tar.zst" -C root \
+      --include 'usr/lib/*' --exclude 'usr/lib/pkgconfig*'
+  done
+  mkfs.erofs -zlz4hc --all-root -T0 overlay.erofs root
+}
+
+package() {
+  install -Dm644 overlay.erofs "$pkgdir/usr/share/fex-emu/overlays/spotify-x86_64.erofs"
+}
