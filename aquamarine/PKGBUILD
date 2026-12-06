@@ -2,8 +2,8 @@
 # Contributor: Aaron Blasko <blaskoazzolaaaron [at] gmail.com>
 
 pkgname=aquamarine
-_commit=ca1a485aa90be48fad32a42160da7679d678ade3
-pkgver=0.16.0.r21.g${_commit::8}
+_commit=1bd2a6081e23831529ce2690611fa58932d4945e
+pkgver=0.16.0.r27.g${_commit::8}
 pkgrel=1
 pkgdesc='a very light linux rendering backend library'
 arch=(aarch64)
@@ -35,9 +35,9 @@ _archive="$pkgname-$_commit"
 source=("$_archive.tar.gz::$url/archive/$_commit.tar.gz"
         0001-output-place-the-primary-buffer-with-a-source-destin.patch
         0002-output-an-overlay-plane-above-the-primary.patch)
-sha256sums=('919929975513c542234d53a320ccb9577fd921fde1e6248ab611c8b75edc6d7c'
-            '5ebd603773d25c7f718c2df282b39063b21e234c70c9d5fb334a073b25d492c5'
-            '9689db5fa1e9ddc3008a31ce34e3dd7d7ed999469f18670635d65429e37a564c')
+sha256sums=('a9aff99e098400ea9f35255199d8715297eda930745d009266541b93dbaf76e6'
+            '36196eea32d8af589a26b8552fbd9119f3674a8e21f736c1c1c65a65ad64a3ca'
+            '562d8f351747b9ecd5bfd06a03d0401f603340cafa9d9e9e795e92bc87808660')
 
 prepare() {
 	cd "$_archive"

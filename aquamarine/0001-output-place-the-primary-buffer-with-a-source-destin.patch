@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: hitori-chan
-Subject: [PATCH] output: place the primary buffer with a source,
- destination and YCbCr
+Subject: [PATCH] output: place the primary buffer with a source, destination
+ and YCbCr
 
 COutputState gains a buffer placement: the source rectangle in buffer
 pixels, the destination on the output, and a YCbCr buffer's matrix and
@@ -161,7 +161,7 @@ index ad126b5..56ea948 100644
          pixelSize = STATE.customMode->pixelSize;
      else if (STATE.mode)
 diff --git a/src/backend/drm/DRM.cpp b/src/backend/drm/DRM.cpp
-index 8fc79c0..386f5f7 100644
+index 9953358..a01835a 100644
 --- a/src/backend/drm/DRM.cpp
 +++ b/src/backend/drm/DRM.cpp
 @@ -1653,6 +1653,9 @@ bool Aquamarine::SDRMPlane::init(drmModePlane* plane) {
@@ -185,7 +185,7 @@ index 8fc79c0..386f5f7 100644
 +        swapchain->currentOptions().size == MODE->pixelSize) {
          if (auto newBuf = swapchain->next(nullptr); newBuf) {
              if (auto newFB = CDRMFB::create(newBuf, backend, nullptr); newFB && !newFB->dead) {
-                 data.mainFB           = newFB;
+                 data.mainFB           = std::move(newFB);
 diff --git a/src/backend/drm/Props.cpp b/src/backend/drm/Props.cpp
 index 50e2187..2ab4998 100644
 --- a/src/backend/drm/Props.cpp

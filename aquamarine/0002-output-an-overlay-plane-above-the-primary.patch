@@ -169,7 +169,7 @@ index 56ea948..dd051ae 100644
      }
  
 diff --git a/src/backend/drm/DRM.cpp b/src/backend/drm/DRM.cpp
-index 386f5f7..d12c94d 100644
+index a01835a..35cdfe7 100644
 --- a/src/backend/drm/DRM.cpp
 +++ b/src/backend/drm/DRM.cpp
 @@ -688,6 +688,9 @@ void Aquamarine::CDRMBackend::restoreAfterVT() {
