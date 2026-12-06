@@ -1,14 +1,14 @@
 # Maintainer: hitori-chan <hitori1403@gmail.com>
 
-_ge=GE-Proton11-16
+_ge=GE-Proton11-17
 _tag=$_ge-m3.1
-_wine=0be231deb686bc9c9dd15dae836baa5b3b02150e
-_fex=d663eb8ed82f76b40a20d35b886f17e9f5b067a0
+_wine=66fd96e326cbc1ca2eb2a09b09b12deaf01f963e
+_fex=18f5d523395020de468d61bccfbf7e790b8c416f
 _staging=6cc805ea57132eeaf44764e9213823c9b8d0d300
 _mingw=llvm-mingw-20261020-ucrt-ubuntu-22.04-aarch64
-_dxvk=a541938e36e05871764eba77c324accfb864d2e1
+_dxvk=ac01fcec0d7d0ecd526694bcf6bbe1dd51f4e7b6
 pkgname=proton-ge-custom
-pkgver=11.16
+pkgver=11.17
 pkgrel=1
 pkgdesc='GE-Proton on a 16K kernel with per-process page sizes (P3S): its aarch64 release, Wine as a 4K process, our fixes'
 arch=('aarch64')
@@ -24,8 +24,8 @@ source=("https://github.com/GloriousEggroll/proton-ge-custom/releases/download/$
         "FEX::git+https://github.com/FEX-Emu/FEX.git#commit=$_fex"
         "dxvk::git+https://github.com/doitsujin/dxvk.git#commit=$_dxvk"
         "https://github.com/mstorsjo/llvm-mingw/releases/download/20261020/$_mingw.tar.xz")
-sha256sums=('1e775fa903e002382917c9a05ca6d396b6d32770a5c2bb5b4457883063f3b032'
-            '20c4589764f45accbe0392ff4e33a9990bd5634324b7c6b68f577eb459eb5f69'
+sha256sums=('7e1db4ebbea58f0240652703c58ec32d9c6dc57f9650a2670906295f3d917bcc'
+            'cf9d897e5b2fdeb2c55e8bc83c31cafa87cee06a92688e5114c2c0be8c9d7e0e'
             'SKIP'
             'SKIP'
             'SKIP'
@@ -45,7 +45,7 @@ prepare() {
         echo "a patch failed:"; find wine FEX -name '*.rej'; return 1
     fi
 
-    # DXVK as GE-Proton11-16 pins it (v3.2 and 11 commits), with GE's patches to it, by its section's markers; its
+    # DXVK as GE-Proton11-17 pins it (v3.2 and 24 commits), with GE's patches to it, by its section's markers; its
     # submodules first: the dxbc-spirv patches change files in subprojects/dxbc-spirv
     git -C dxvk submodule update --init --recursive --depth 1
     { sed -n '1,/^### (1) PREP SECTION ###$/p' $pp; sed -n '/^    pushd dxvk$/,/^    popd$/p' $pp; } > prep-dxvk.sh
