@@ -3,8 +3,8 @@
 
 pkgbase=FEX-Emu
 pkgname=FEX-Emu
-_fex=4f9c1f1e36443d22d7655477e34f51b95b685bf1
-pkgver=2611.1
+_fex=89de358992ff7d14a789010f320d067866d9697d
+pkgver=2612.1
 pkgrel=1
 pkgdesc="Fast x86 emulation frontend"
 arch=(aarch64)
@@ -42,14 +42,12 @@ depends=(
   fmt
 )
 source=("git+https://github.com/FEX-Emu/FEX.git#commit=${_fex}"
-        "cmake.patch"
         "p3s.patch"
         "Config.json"
         "fex-rootfs.hook"
         "fex-rootfs.service"
         "fex-rootfs.sh")
 sha256sums=('SKIP'
-            'db9886ccf21367ca0ad99c1fbdaa1b7d943912dd08dc22316563e0accedf4a6c'
             'SKIP'
             'SKIP'
             'SKIP'
@@ -62,7 +60,6 @@ prepare() {
   # Needed because the repo has submodules
   git submodule update --init --recursive
 
-  patch -p1 < ../../cmake.patch
   patch -p1 < ../../p3s.patch
   sed -i 's/^#define LG_PAGE .*/#define LG_PAGE 14/; s/^#define LG_HUGEPAGE .*/#define LG_HUGEPAGE 25/' \
     External/jemalloc_glibc/pregen/include/jemalloc/internal/jemalloc_internal_defs.h
