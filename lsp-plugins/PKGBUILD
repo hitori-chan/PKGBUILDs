@@ -6,8 +6,8 @@ pkgname=(
   lsp-plugins{,-{clap,docs,gst,ladspa,lv2,standalone,vst,vst3}}
   liblsp-{audio-{jack,pipewire},r3d-glx}-lib
 )
-pkgver=1.2.35
-pkgrel=2
+pkgver=1.2.37
+pkgrel=1
 pkgdesc="Collection of open-source plugins"
 arch=(aarch64)
 url="https://lsp-plug.in"
@@ -38,10 +38,10 @@ source=(
   $_url/releases/download/$pkgver/$pkgname-src-$pkgver.tar.gz
   lsp-loud-comp-latency.patch
 )
-sha512sums=('9cdbe7492989b7fd3326d5abcf8df49de18c4d378f78f62c96b0ca0c29a91c972754c129e9d750a324a0980697699969614b322f51c4a7761b74bb3fb58f804f'
-            '4ffbca246bd7522b0fa407634ea12bc211d36a8fc03729ed40960bf5e76fcc05b07d16bd36d63c560abacbfde69996984de7761192254e8b20349c1b3f43c06a')
-b2sums=('1dd5b67836d81c41068641b10c2ab2cd388c2b8116bf36d5026bf292cd2a59d4e21012a2ec3331df23e495461c819696c90525ffe9abd92340a67d56543cac1c'
-        'c178ebd92d134b4f6a45391a08c9994f50d7ddaf9dcd5318c3695494e05b2e5c42defb277860c395e501fe666d13f51c4ac38c56f8cb8ea5457f5088aae74711')
+sha512sums=('815dad2836722c51f1a3639a1586c94350e251082fd609489bcc90d8ea8c6b0727aa448220789f24fb8efdcb8b8e84c8e641f15388121993842d54a1a31f332e'
+            '298861182be4babf3a166c6e14688cf0c58d34011fb631ade3505a2b2bfff8ca7c2ea203ff79108189385c40b3b901c6c33b306d9e96b14d5a47a46b257e27f8')
+b2sums=('44be292d163b227914fcef0448105cb83f6a0dfb884b063ed29e18a4817bd80a233790a9d3bbc6c5fb71dfe1e5c38918123e9e306b3b0fb1088396398b36f387'
+        '7633a68d57ddb9e39197a4c9dbb6b2aa0a04ae66f4e2eb48fef71a36837bf13fd917e3198ed78166c12915993d02533172d183c286f257caf05369c791734b8f')
 _dir=$pkgbase
 
 _pick() {
