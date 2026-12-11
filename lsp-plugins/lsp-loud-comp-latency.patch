@@ -9,7 +9,7 @@ delay for the largest FFT, which the 16384 setting needs.
 
 --- a/modules/lsp-plugins-loud-comp/src/main/plug/loud_comp.cpp
 +++ b/modules/lsp-plugins-loud-comp/src/main/plug/loud_comp.cpp
-@@ -199,7 +199,7 @@
+@@ -203,7 +203,7 @@
                  c->sEqualizer.construct();
                  c->sClipInd.construct();
  
@@ -18,10 +18,10 @@ delay for the largest FFT, which the 16384 setting needs.
                  c->sProc.init(meta::loud_comp_metadata::FFT_RANK_MAX);
                  c->sProc.bind(process_callback, this, c);
                  c->sProc.set_phase(0.5f * i);
-@@ -471,11 +471,11 @@
+@@ -507,11 +507,11 @@
              for (size_t i=0; i<nChannels; ++i)
              {
-                 channel_t *c            = vChannels[i];
+                 channel_t * const c     = vChannels[i];
 -                const size_t latency    = (nMode == meta::loud_comp_metadata::MODE_FFT) ? c->sProc.latency() : c->sEqualizer.get_latency();
  
                  c->sBypass.set_bypass(bypass);
