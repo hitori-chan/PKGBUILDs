@@ -3,9 +3,9 @@
 # Contributor: Ranieri Althoff <ranisalt+aur at gmail dot com>
 # Contributor: Mark Wagie <mark dot wagie at proton dot me>
 _pkgname=MangoHud
-_commit=8def0f1ad0a94de8047a952b24b9ed2b6ae76cf5
+_commit=0b7cb289ab25fd1be29114809a8a21c46779ef27
 pkgname=mangohud
-pkgver=0.8.5rc1.r41
+pkgver=0.8.5rc1.r42
 pkgrel=1
 pkgdesc="A Vulkan overlay layer for monitoring FPS, temperatures, CPU/GPU load and more."
 arch=('aarch64')
