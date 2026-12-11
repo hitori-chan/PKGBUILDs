@@ -1,5 +1,5 @@
 diff --git a/Source/Tools/FEXInterpreter/FEXInterpreter.cpp b/Source/Tools/FEXInterpreter/FEXInterpreter.cpp
-index 2881ad9..a54d610 100644
+index dd2c18303..2634839de 100644
 --- a/Source/Tools/FEXInterpreter/FEXInterpreter.cpp
 +++ b/Source/Tools/FEXInterpreter/FEXInterpreter.cpp
 @@ -56,6 +56,7 @@ $end_info$
@@ -9,8 +9,8 @@ index 2881ad9..a54d610 100644
 +#include <sys/personality.h>
  #include <sys/prctl.h>
  #include <sys/resource.h>
- #include <sys/select.h>
-@@ -327,6 +328,50 @@ namespace GCS {
+ #include <system_error>
+@@ -333,6 +334,50 @@ namespace GCS {
    }
  } // namespace GCS
  
@@ -61,7 +61,7 @@ index 2881ad9..a54d610 100644
  namespace UnalignedAtomic {
    void SetupKernelUnalignedAtomics() {
  #ifndef PR_ARM64_SET_UNALIGN_ATOMIC
-@@ -384,6 +429,8 @@ static int StealFEXFDFromEnv(const char* Env) {
+@@ -390,6 +435,8 @@ static int StealFEXFDFromEnv(const char* Env) {
  }
  
  int main(int argc, char** argv, char** const envp) {
