@@ -1,0 +1,35 @@
+# Maintainer: hitori-chan <hitori1403@gmail.com>
+
+pkgname=hyprtoolkit-lua
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Lua 5.5 bindings for Hyprtoolkit (Hyprland 0.57 links it)'
+arch=(aarch64 x86_64)
+url="https://github.com/hyprwm/$pkgname"
+license=(BSD-3-Clause)
+depends=(libgcc
+         libstdc++
+         glibc
+         hyprtoolkit libhyprtoolkit.so
+         libdrm
+         lua)
+makedepends=(cmake)
+provides=("lib$pkgname.so")
+_archive="$pkgname-$pkgver"
+source=("$_archive.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('d675782739034449df5e76e201b74038f149752c262b3c586abd6b59c80bf3c0')
+
+build() {
+	cd "$_archive"
+	cmake -B build \
+		-D CMAKE_INSTALL_PREFIX=/usr \
+		-D CMAKE_BUILD_TYPE=Release \
+		-D BUILD_TESTING=OFF
+	cmake --build build
+}
+
+package() {
+	cd "$_archive"
+	DESTDIR="$pkgdir" cmake --install build
+	install -Dm0644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE
+}
