@@ -2,8 +2,8 @@
 # Contributor: Aaron Blasko <blaskoazzolaaaron [at] gmail.com>
 
 pkgname=aquamarine
-_commit=1bd2a6081e23831529ce2690611fa58932d4945e
-pkgver=0.16.0.r27.g${_commit::8}
+_commit=0ae9fd29baf4453bd0d4a7795719191a36a2ccd6
+pkgver=0.16.0.r29.g${_commit::8}
 pkgrel=1
 pkgdesc='a very light linux rendering backend library'
 arch=(aarch64 x86_64)
@@ -28,14 +28,14 @@ makedepends=(cmake
              hyprwayland-scanner)
 provides=("lib$pkgname.so")
 _archive="$pkgname-$_commit"
-# upstream's main twenty-one commits past 0.16.0 (a GBM performance fix, the atomic commit refactor, input
-# timestamps), and the primary plane placed with a source and destination rectangle and a YCbCr encoding, so Hyprland
+# upstream's main twenty-nine commits past 0.16.0 (a GBM performance fix, the atomic commit refactor, input
+# timestamps, a format-only change flipped instead of modeset), and the primary plane placed with a source and destination rectangle and a YCbCr encoding, so Hyprland
 # scans a video's NV12 or P010 buffer out on the DCP's primary plane; an overlay plane above it, which takes Hyprland's composite while a video or a window's content
 # sits on the primary under it (render:underlay)
 source=("$_archive.tar.gz::$url/archive/$_commit.tar.gz"
         0001-output-place-the-primary-buffer-with-a-source-destin.patch
         0002-output-an-overlay-plane-above-the-primary.patch)
-sha256sums=('a9aff99e098400ea9f35255199d8715297eda930745d009266541b93dbaf76e6'
+sha256sums=('66023a79a8edbc27e4d01687e5fb009a61fb09e21889f5b8fffd2c60ce923490'
             '36196eea32d8af589a26b8552fbd9119f3674a8e21f736c1c1c65a65ad64a3ca'
             '562d8f351747b9ecd5bfd06a03d0401f603340cafa9d9e9e795e92bc87808660')
 
