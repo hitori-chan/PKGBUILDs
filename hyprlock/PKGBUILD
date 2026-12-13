@@ -2,8 +2,8 @@
 # Contributor: Aaron Blasko <blaskoazzolaaaron [at] gmail.com>
 
 pkgname=hyprlock
-pkgver=0.9.7
-pkgrel=2.2
+pkgver=0.9.8
+pkgrel=1.1
 pkgdesc='hyprland’s GPU-accelerated screen locking utility'
 arch=(aarch64)
 url="https://github.com/hyprwm/$pkgname"
@@ -20,6 +20,7 @@ depends=(cairo # libcairo.so
          libxkbcommon libxkbcommon.so
          mesa # libgbm.so
          pam libpam.so
+         pango libpango-1.0.so
          sdbus-cpp libsdbus-c++.so
          wayland libwayland-client.so libwayland-egl.so
          wayland-protocols)
@@ -31,7 +32,7 @@ _archive="$pkgname-$pkgver"
 # lock screen
 source=("$url/archive/v$pkgver/$_archive.tar.gz"
         0001-core-set-logind-s-LockedHint-while-locked.patch)
-sha256sums=('01145790570ffabd31e9b528c517bdccae76f36e72d733f00c2696d9c3bf2c88'
+sha256sums=('5b6be889bf4ee1ef4f2fd61d798ae3f40c01a220a92e3abbef8fa4f520ecfc23'
             '794d30a6170a12f75550f522e2ed4674d74e740bd793548c5d96c62a39f91f7a')
 
 prepare() {
