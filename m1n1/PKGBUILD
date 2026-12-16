@@ -2,8 +2,8 @@
 
 pkgname=m1n1
 _tree=m1n1
-_commit=858a2d726a9e6cb05111f2ed9acbf8cf36d1ab14
-pkgver=2.0.1.r22.g${_commit::8}
+_commit=fdc47fab5a474059e361b44b3d6fa499140bcb56
+pkgver=2.0.1.r23.g${_commit::8}
 pkgrel=1
 pkgdesc='Asahi Linux bootloader'
 _artwork_commit_id=80d14f8b6f485b310e305a84b4b806361518ddd1
