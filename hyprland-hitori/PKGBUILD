@@ -1,0 +1,111 @@
+# Maintainer: hitori-chan <hitori1403@gmail.com>
+
+pkgname=hyprland-hitori
+_pkgname=Hyprland
+_commit=00702eac9d66ed898fa59676a405957d7bad92e0
+pkgver=0.57.0.r8394.g00702eac9
+pkgrel=1
+pkgdesc='a highly customizable dynamic tiling Wayland compositor (hitori-chan fork, with hyprpm)'
+arch=(aarch64 x86_64)
+url="https://github.com/hitori-chan/$_pkgname"
+license=(BSD-3-Clause)
+depends=(cairo # libcairo.so
+         aquamarine # libaquamarine.so
+         libgcc # libgcc_s.so
+         libstdc++ # libstdc++.so
+         glibc # libc.so libm.so
+         glib2 # libgio-2.0.so libgobject-2.0.so
+         hyprcursor # libhyprcursor.so
+         hyprgraphics # libhyprgraphics.so
+         hyprland-guiutils # hyprland-dialog, hyprland-run, hyprland-update-screen
+         hyprtoolkit # libhyprtoolkit.so
+         hyprtoolkit-lua # libhyprtoolkit-lua.so
+         hyprutils # libhyprutils.so
+         hyprwire # hyprctl
+         lcms2 # liblcms2.so
+         libcanberra # libcanberra.so
+         libdrm # libdrm.so
+         libei # libeis.so
+         libglvnd # libEGL.so libGLESv2.so
+         libinput # libinput.so
+         libx11
+         libxcb # libxcb-*.so
+         libxcomposite
+         libxcursor # libXcursor.so
+         libxfixes
+         libxkbcommon # libxkbcommon.so
+         libxrender
+         lua # liblua.so
+         mesa # libgbm.so
+         muparser # libmuparser.so
+         opengl-driver
+         pango # libpango-1.0.so libpangocairo-1.0.so
+         pixman # libpixman-1.so
+         re2 # libre2.so
+         readline # libreadline.so (hyprctl)
+         tomlplusplus # hyprpm
+         util-linux-libs # libuuid.so
+         wayland # libwayland-server.so
+         wayland-protocols
+         xcb-proto
+         xcb-util
+         xcb-util-errors # libxcb-errors.so
+         xcb-util-image
+         xcb-util-keysyms
+         xcb-util-renderutil # libxcb-render-util.so
+         xcb-util-wm # libxcb-ewmh.so libxcb-icccm.so
+         xorg-xwayland
+         # sonames: an upgrade that bumps one (hyprgraphics' .so.6 -> .so.7) is refused until this is rebuilt,
+         # not installed under a compositor that no longer starts
+         libEGL.so libGLESv2.so libaquamarine.so libcanberra.so libeis.so libgio-2.0.so libgobject-2.0.so
+         libhyprcursor.so libhyprgraphics.so libhyprtoolkit.so libhyprtoolkit-lua.so libhyprutils.so libhyprwire.so
+         liblcms2.so libpango-1.0.so libpangocairo-1.0.so libpixman-1.so libre2.so libreadline.so libtomlplusplus.so
+         libuuid.so libwayland-server.so libxkbcommon.so
+         # hyprpm builds plugins
+         cmake
+         cpio
+         git
+         meson)
+makedepends=(glaze
+             hyprland-protocols
+             hyprwayland-scanner
+             ninja
+             xorgproto)
+optdepends=('xdg-desktop-portal-hyprland: xdg-desktop-portal backend for hyprland')
+provides=("hyprland=${pkgver%%.r*}" "hyprpm=${pkgver%%.r*}" wayland-compositor)
+conflicts=(hyprland hyprpm)
+# the fork's main: upstream's main with our commits on top. A git checkout, so version.h carries the commit hyprpm
+# fetches the plugins' headers at (hyprpm update --hl-url https://github.com/hitori-chan/Hyprland.git); udis86 is the
+# one submodule a build needs (tracy only with USE_TRACY)
+source=("git+$url.git#commit=$_commit"
+        git+https://github.com/canihavesomecoffee/udis86.git)
+sha256sums=('SKIP'
+            'SKIP')
+
+pkgver() {
+	cd "$_pkgname"
+	printf '%s.r%s.g%s' "$(cat VERSION)" "$(git rev-list --count HEAD)" "$(git rev-parse --short=9 HEAD)"
+}
+
+prepare() {
+	cd "$_pkgname"
+	git submodule init subprojects/udis86
+	git config submodule.subprojects/udis86.url "$srcdir/udis86"
+	git -c protocol.file.allow=always submodule update subprojects/udis86
+	# Arch's glaze (9) for hyprpm and start, not glaze 7 fetched while building
+	sed -i -e '/find_package.glaze/s/7...<8 //' hyprpm/CMakeLists.txt start/CMakeLists.txt
+}
+
+build() {
+	cmake -S "$_pkgname" -B build -G Ninja \
+		-D CMAKE_BUILD_TYPE=Release \
+		-D CMAKE_INSTALL_PREFIX=/usr \
+		-D CMAKE_SKIP_RPATH=ON
+	cmake --build build
+}
+
+package() {
+	DESTDIR="$pkgdir" cmake --install build
+	rm -fv "$pkgdir/usr/include/hyprland/src/version.h.in"
+	install -Dm0644 -t "$pkgdir/usr/share/licenses/$pkgname/" "$_pkgname/LICENSE"
+}
