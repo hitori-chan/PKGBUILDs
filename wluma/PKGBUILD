@@ -7,7 +7,7 @@ pkgrel=1
 license=('ISC')
 pkgdesc='Automatic brightness adjustment based on screen contents and ALS'
 url='https://github.com/maximbaz/wluma'
-arch=(aarch64)
+arch=(aarch64 x86_64)
 depends=('dbus' 'vulkan-icd-loader' 'systemd-libs' 'glibc' 'libgcc' 'v4l-utils' 'libpipewire')
 optdepends=('vulkan-driver: for using capturer=wlroots in config.toml'
             'wayland: for using capturer=wlroots in config.toml')
