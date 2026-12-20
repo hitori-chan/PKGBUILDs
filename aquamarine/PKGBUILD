@@ -4,7 +4,7 @@
 pkgname=aquamarine
 _commit=0ae9fd29baf4453bd0d4a7795719191a36a2ccd6
 pkgver=0.16.0.r29.g${_commit::8}
-pkgrel=1
+pkgrel=2
 pkgdesc='a very light linux rendering backend library'
 arch=(aarch64 x86_64)
 url="https://github.com/hyprwm/$pkgname"
