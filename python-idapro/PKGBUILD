@@ -1,0 +1,24 @@
+# Maintainer: hitori-chan <hitori1403@gmail.com>
+
+_name=idapro
+pkgname=python-idapro
+pkgver=0.0.12
+pkgrel=1
+pkgdesc="Python module that loads IDA Pro's idalib (needs IDA 9 and ~/.idapro/ida-config.json)"
+arch=(any)
+url="https://pypi.org/project/$_name/"
+license=(MIT)
+depends=(python)
+makedepends=(python-installer)
+_whl="$_name-$pkgver-py3-none-any.whl"
+source=("https://files.pythonhosted.org/packages/py3/${_name::1}/$_name/$_whl")
+noextract=("$_whl")
+sha256sums=('feb4fd5aae8619c646d85545f4abc7acfebc152c45360722d00edeb63d6b83aa')
+
+package() {
+  python -m installer --destdir="$pkgdir" "$_whl"
+  local site
+  site=$(python -c 'import site; print(site.getsitepackages()[0])')
+  install -d "$pkgdir/usr/share/licenses/$pkgname"
+  ln -s "$site/$_name-$pkgver.dist-info/licenses/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

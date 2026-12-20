@@ -1,0 +1,28 @@
+# Maintainer: hitori-chan <hitori1403@gmail.com>
+
+_name=ida_domain
+pkgname=python-ida-domain
+pkgver=0.6.0
+pkgrel=1
+pkgdesc="Hex-Rays IDA Domain API: a Python API over IDA's SDK"
+arch=(any)
+url="https://github.com/HexRaysSA/ida-domain"
+license=(MIT)
+depends=(python
+         'python-idapro>=0.0.10'
+         python-packaging
+         'python-typing_extensions>=4.14.0')
+makedepends=(python-installer)
+replaces=(python-ida-domain-git)
+_whl="$_name-$pkgver-py3-none-any.whl"
+source=("https://files.pythonhosted.org/packages/py3/${_name::1}/$_name/$_whl")
+noextract=("$_whl")
+sha256sums=('b5b562eb707c08ff5c6b718ac970afde715e94497942dbe98a9c85227cf6a84a')
+
+package() {
+  python -m installer --destdir="$pkgdir" "$_whl"
+  local site
+  site=$(python -c 'import site; print(site.getsitepackages()[0])')
+  install -d "$pkgdir/usr/share/licenses/$pkgname"
+  ln -s "$site/$_name-$pkgver.dist-info/licenses/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

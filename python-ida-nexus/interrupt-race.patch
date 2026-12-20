@@ -1,0 +1,71 @@
+--- a/ida_nexus/_runtime.py
++++ b/ida_nexus/_runtime.py
+@@ -133,6 +133,11 @@
+ _set_async_exc.restype = ctypes.c_int
+ 
+ 
++def _absorb_interrupt() -> None:
++    """A Python call: an exception injected into this thread is raised as
++    it starts, if one is pending."""
++
++
+ def _interrupt_thread(thread_id: int) -> bool:
+     count = _set_async_exc(thread_id, id(_OperationInterrupt))
+     if count > 1:
+@@ -494,6 +499,10 @@
+         self._active_cancel_event: threading.Event | None = None
+         self._active_thread_id: int | None = None
+         self._active_interrupt_error: APIError | None = None
++        # call_function's user code returned (no injection may start), and an
++        # injection in flight: see call_function's finally.
++        self._active_returned = False
++        self._active_injecting = False
+         self._session_namespaces: dict[str, dict[str, Any]] = {}
+         self._idb_change_hook: Any = None
+ 
+@@ -523,7 +532,17 @@
+             # set_cancelled() can land in its finally block and skip restoration
+             # of the analyzer flags.
+             if self._active_thread_id is not None and kind != "analysis":
+-                _interrupt_thread(self._active_thread_id)
++                # Never inject once the user code has returned: the target may
++                # be waiting for _active_lock in call_function's finally, and
++                # would get the exception right after taking the lock, before
++                # `with` can release it, then deadlock on itself in invoke's
++                # handler. call_function waits out an injection in flight.
++                self._active_injecting = True
++                try:
++                    if not self._active_returned:
++                        _interrupt_thread(self._active_thread_id)
++                finally:
++                    self._active_injecting = False
+ 
+         if self.backend == "gui":
+             # set_cancelled() marshals to the GUI thread. Waiting for it while
+@@ -610,6 +629,7 @@
+                     # longer replace an error while it is being marshalled.
+                     try:
+                         with self._active_lock:
++                            self._active_returned = False
+                             self._active_thread_id = threading.get_ident()
+                             pending_error = self._active_interrupt_error
+                         if pending_error is not None:
+@@ -622,6 +642,18 @@
+                                 return function()
+                         return function()
+                     finally:
++                        # Stop injections before taking _active_lock, wait out
++                        # one in flight, and let one already injected be raised
++                        # here, in a frame that holds no lock.
++                        self._active_returned = True
++                        while True:
++                            try:
++                                while self._active_injecting:
++                                    time.sleep(0.0005)
++                                _absorb_interrupt()
++                                break
++                            except _OperationInterrupt:
++                                continue
+                         with self._active_lock:
+                             if self._active_generation == generation:
+                                 self._active_thread_id = None
