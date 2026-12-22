@@ -24,7 +24,7 @@ default one.
  10 files changed, 126 insertions(+), 14 deletions(-)
 
 diff --git a/include/aquamarine/backend/DRM.hpp b/include/aquamarine/backend/DRM.hpp
-index a3a1653..5051056 100644
+index 9c5f72e..3e56b88 100644
 --- a/include/aquamarine/backend/DRM.hpp
 +++ b/include/aquamarine/backend/DRM.hpp
 @@ -153,8 +153,9 @@ namespace Aquamarine {
@@ -57,7 +57,7 @@ index a3a1653..5051056 100644
      };
  
      struct SDRMCRTC {
-@@ -414,6 +427,9 @@ namespace Aquamarine {
+@@ -417,6 +430,9 @@ namespace Aquamarine {
              uint32_t          crtcID      = 0;
              bool              propsCached = false;
              eOutputColorRange colorRange  = AQ_OUTPUT_COLOR_RANGE_AUTO;
@@ -161,10 +161,10 @@ index ad126b5..56ea948 100644
          pixelSize = STATE.customMode->pixelSize;
      else if (STATE.mode)
 diff --git a/src/backend/drm/DRM.cpp b/src/backend/drm/DRM.cpp
-index 9953358..a01835a 100644
+index a917428..b5744bc 100644
 --- a/src/backend/drm/DRM.cpp
 +++ b/src/backend/drm/DRM.cpp
-@@ -1653,6 +1653,9 @@ bool Aquamarine::SDRMPlane::init(drmModePlane* plane) {
+@@ -1787,6 +1787,9 @@ bool Aquamarine::SDRMPlane::init(drmModePlane* plane) {
      if (props.values.color_range)
          getDRMPlaneColorRange(backend->gpu->fd, props.values.color_range, &colorRange);
  
@@ -174,7 +174,7 @@ index 9953358..a01835a 100644
      if (!getDRMProp(backend->gpu->fd, id, props.values.type, &type))
          return false;
  
-@@ -2839,8 +2842,10 @@ bool Aquamarine::CDRMOutput::commitState(bool onlyTest) {
+@@ -2989,8 +2992,10 @@ bool Aquamarine::CDRMOutput::commitState(bool onlyTest) {
      // so drivers without plane scaling (e.g. virtio-gpu) reject stale-size buffers,
      // making larger modes unreachable.
      // If the consumer already reconfigured the swapchain to the new size, attach a fresh buffer from it.
@@ -237,7 +237,7 @@ index 6b5a626..3aabc6d 100644
      void* getDRMPropBlob(int fd, uint32_t obj, uint32_t prop, size_t* ret_len);
      char* getDRMPropEnum(int fd, uint32_t obj, uint32_t prop_id);
 diff --git a/src/backend/drm/impl/Atomic.cpp b/src/backend/drm/impl/Atomic.cpp
-index e014aea..79b403b 100644
+index 650f552..b70e9f3 100644
 --- a/src/backend/drm/impl/Atomic.cpp
 +++ b/src/backend/drm/impl/Atomic.cpp
 @@ -1,5 +1,6 @@
@@ -247,16 +247,16 @@ index e014aea..79b403b 100644
  #include <cstdint>
  #include <cstring>
  #include <drm_mode.h>
-@@ -85,7 +86,7 @@ bool Aquamarine::CDRMAtomicRequest::restateConnectors(SP<SDRMConnector> self) {
+@@ -87,7 +88,7 @@ bool Aquamarine::CDRMAtomicRequest::restateConnectors(SP<SDRMConnector> self) {
              // head we are restating rather than ours.
              const auto saved = conn;
              conn             = c;
--            planeProps(c->crtc->primary, c->crtc->primary->front, c->crtc->id, {}, c->atomic.colorRange);
-+            planeProps(c->crtc->primary, c->crtc->primary->front, c->crtc->id, {}, c->atomic.colorRange, c->atomic.placement);
+-            planeProps(c->crtc->primary, FRONT, c->crtc->id, {}, c->atomic.colorRange);
++            planeProps(c->crtc->primary, FRONT, c->crtc->id, {}, c->atomic.colorRange, c->atomic.placement);
              conn = saved;
          }
  
-@@ -131,7 +132,7 @@ CDRMAtomicRequest::SAsyncResult Aquamarine::CDRMAtomicRequest::submitAsync(int d
+@@ -133,7 +134,7 @@ CDRMAtomicRequest::SAsyncResult Aquamarine::CDRMAtomicRequest::submitAsync(int d
  }
  
  void Aquamarine::CDRMAtomicRequest::planeProps(Hyprutils::Memory::CSharedPointer<SDRMPlane> plane, Hyprutils::Memory::CSharedPointer<CDRMFB> fb, uint32_t crtc,
@@ -265,21 +265,21 @@ index e014aea..79b403b 100644
  
      if (failed)
          return;
-@@ -151,16 +152,49 @@ void Aquamarine::CDRMAtomicRequest::planeProps(Hyprutils::Memory::CSharedPointer
+@@ -160,16 +161,49 @@ void Aquamarine::CDRMAtomicRequest::planeProps(Hyprutils::Memory::CSharedPointer
                                     plane->props.values.src_y, plane->props.values.src_w, plane->props.values.src_h, plane->props.values.crtc_w, plane->props.values.crtc_h,
                                     plane->props.values.fb_id, plane->props.values.crtc_id)));
  
 +    // the whole buffer at pos unless placed
-+    const auto SRC = placement.source.empty() ? CBox{{}, fb->buffer->size} : placement.source;
-+    const auto DST = placement.destination.empty() ? CBox{pos, fb->buffer->size} : placement.destination;
++    const auto SRC = placement.source.empty() ? CBox{{}, BUFFER->size} : placement.source;
++    const auto DST = placement.destination.empty() ? CBox{pos, BUFFER->size} : placement.destination;
 +
      // src_ are 16.16 fixed point (lol)
 -    add(plane->id, plane->props.values.src_x, 0);
 -    add(plane->id, plane->props.values.src_y, 0);
--    add(plane->id, plane->props.values.src_w, ((uint64_t)fb->buffer->size.x) << 16);
--    add(plane->id, plane->props.values.src_h, ((uint64_t)fb->buffer->size.y) << 16);
--    add(plane->id, plane->props.values.crtc_w, (uint32_t)fb->buffer->size.x);
--    add(plane->id, plane->props.values.crtc_h, (uint32_t)fb->buffer->size.y);
+-    add(plane->id, plane->props.values.src_w, sc<uint64_t>(BUFFER->size.x) << 16U);
+-    add(plane->id, plane->props.values.src_h, sc<uint64_t>(BUFFER->size.y) << 16U);
+-    add(plane->id, plane->props.values.crtc_w, sc<uint32_t>(BUFFER->size.x));
+-    add(plane->id, plane->props.values.crtc_h, sc<uint32_t>(BUFFER->size.y));
 +    add(plane->id, plane->props.values.src_x, sc<uint64_t>(std::round(SRC.x * 65536.0)));
 +    add(plane->id, plane->props.values.src_y, sc<uint64_t>(std::round(SRC.y * 65536.0)));
 +    add(plane->id, plane->props.values.src_w, sc<uint64_t>(std::round(SRC.w * 65536.0)));
@@ -321,7 +321,7 @@ index e014aea..79b403b 100644
      if (plane->props.values.color_range) {
          std::optional<uint32_t> rangeVal;
          switch (colorRange) {
-@@ -176,7 +210,7 @@ void Aquamarine::CDRMAtomicRequest::planeProps(Hyprutils::Memory::CSharedPointer
+@@ -185,7 +219,7 @@ void Aquamarine::CDRMAtomicRequest::planeProps(Hyprutils::Memory::CSharedPointer
              add(plane->id, plane->props.values.color_range, *rangeVal);
      }
  
@@ -330,7 +330,7 @@ index e014aea..79b403b 100644
  }
  
  void Aquamarine::CDRMAtomicRequest::planePropsPos(Hyprutils::Memory::CSharedPointer<SDRMPlane> plane, Hyprutils::Math::Vector2D pos) {
-@@ -287,7 +321,7 @@ void Aquamarine::CDRMAtomicRequest::addConnector(Hyprutils::Memory::CSharedPoint
+@@ -308,7 +342,7 @@ void Aquamarine::CDRMAtomicRequest::addConnector(Hyprutils::Memory::CSharedPoint
          if (connector->crtc->props.values.vrr_enabled)
              add(connector->crtc->id, connector->crtc->props.values.vrr_enabled, (uint64_t)STATE.adaptiveSync);
  
@@ -339,7 +339,7 @@ index e014aea..79b403b 100644
  
          if (connector->output->supportsExplicit && (data.committed & COutputState::AQ_OUTPUT_STATE_EXPLICIT_IN_FENCE) && STATE.explicitInFence >= 0)
              add(connector->crtc->primary->id, connector->crtc->primary->props.values.in_fence_fd, STATE.explicitInFence);
-@@ -437,6 +471,7 @@ void Aquamarine::CDRMAtomicRequest::apply(SDRMConnectorCommitData& data) {
+@@ -464,6 +498,7 @@ void Aquamarine::CDRMAtomicRequest::apply(SDRMConnectorCommitData& data) {
      conn->atomic.crtcID      = data.atomic.crtcID;
      conn->atomic.propsCached = true;
      conn->atomic.colorRange  = data.outputState.colorRange;
@@ -348,7 +348,7 @@ index e014aea..79b403b 100644
      if (conn->output)
          conn->output->vrrActive = conn->atomic.vrrEnabled;
 diff --git a/src/backend/drm/impl/Legacy.cpp b/src/backend/drm/impl/Legacy.cpp
-index e2ad670..01a71bd 100644
+index 288c07d..4fdf8e9 100644
 --- a/src/backend/drm/impl/Legacy.cpp
 +++ b/src/backend/drm/impl/Legacy.cpp
 @@ -4,6 +4,7 @@
@@ -393,3 +393,6 @@ index 9cad8a3..0f559fd 100644
  void Aquamarine::COutputState::setExplicitInFence(int32_t fenceFD) {
      internalState.explicitInFence = fenceFD;
      markCommitted(AQ_OUTPUT_STATE_EXPLICIT_IN_FENCE);
+-- 
+2.56.1
+
