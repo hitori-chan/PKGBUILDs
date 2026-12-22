@@ -25,12 +25,21 @@ On Arch Linux Ports with asahi-alarm's Apple packages: the forks' `linux-asahi`,
 
 ### x86_64
 
-`aquamarine` with its patches, and IDA's Python modules for [ida-nexus](https://github.com/HexRaysSA/ida-nexus):
+Hyprland's fork with its `aquamarine`, and IDA's Python modules for [ida-nexus](https://github.com/HexRaysSA/ida-nexus):
 
 ```sh
-# pacman -Syu python-ida-nexus
+# pacman -Syu hyprland-hitori python-ida-nexus
 ```
 
 ## Build
 
-`./repo.sh build PKGBASE...` makes packages into `pkg/<arch>` with makepkg (the build dependencies installed, no Arch update pending); `./repo.sh publish ARCH` puts `pkg/ARCH` up as the release `ARCH`, each package once it is its PKGBUILD's version on `origin/main`.
+```sh
+$ ./repo.sh build aquamarine hyprland-hitori
+$ ./repo.sh check
+# pacman -Syu --config pkg/pacman.conf
+```
+
+- `build` runs makepkg in a clean Arch root of its own (`pkg/root`), without root rights: it installs nothing on the machine and links the newest libraries, so a package that holds an upgrade back is rebuilt before the upgrade. It needs `base-devel` and subordinate IDs in `/etc/subuid` and `/etc/subgid` (`useradd` gives them).
+- `check` resolves every built package against Arch's current ones and names what a moved soname broke.
+- `pkg/pacman.conf` is the machine's own with the local repository on top.
+- `./repo.sh publish ARCH` puts `pkg/ARCH` up as the release `ARCH`, each package once it is its PKGBUILD's version on `origin/main`.
