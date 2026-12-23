@@ -30,3 +30,6 @@ CONFIG_HID_APPLE_ACTUATOR=m
 CONFIG_MACSMC_PROFILE=y
 # userfaultfd, as Arch's own kernel has it (QEMU, CRIU; P3S's uffd paths and their selftests)
 CONFIG_USERFAULTFD=y
+# the CPU's page compressor for zram (docs/cpu/CPU-MEMORY.md § Compressed swap)
+CONFIG_ZRAM_BACKEND_WKDM=y
+CONFIG_ZRAM_DEF_COMP_WKDM=y
