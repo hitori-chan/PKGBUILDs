@@ -2,7 +2,7 @@
 
 _name=ida_nexus
 pkgname=python-ida-nexus
-pkgver=0.14.4
+pkgver=0.15.0
 pkgrel=1
 pkgdesc="Hex-Rays IDA Nexus: one shared IDA process per database for headless and GUI clients"
 arch=(any)
@@ -14,11 +14,11 @@ depends=(python
 makedepends=(python-installer)
 _whl="$_name-$pkgver-py3-none-any.whl"
 # interrupt-race.patch: a deadline or cancel that lands as a call returns
-# wedges the worker for good (not fixed in 0.14.4)
+# wedges the worker for good (not fixed in 0.15.0)
 source=("https://files.pythonhosted.org/packages/py3/${_name::1}/$_name/$_whl"
         interrupt-race.patch)
 noextract=("$_whl")
-sha256sums=('9ee5dd3b5ff2bb48371c837b327407c7d10a20c45ad3f7219861b3fa33b5cb40'
+sha256sums=('d56437e1669694e164ce2621f27523e86a8440bd4a8d911a26fa38ba1f889a13'
             '723e6226d32431bdaca8a1caf1ad10bc6053258eb20fba1c62f33fc73ebe6652')
 
 package() {
