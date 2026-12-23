@@ -2,8 +2,8 @@
 
 pkgname=hyprland-hitori
 _pkgname=Hyprland
-_commit=d6f2dd7b5a8ba84856fcfa048b55f0a80bb52f65
-pkgver=0.57.0.r8571.gd6f2dd7b5
+_commit=5fa110f28ce8680e8d8e99e760e577bc3a69ece7
+pkgver=0.57.0.r8601.g5fa110f28
 pkgrel=1
 pkgdesc='a highly customizable dynamic tiling Wayland compositor (hitori-chan fork, with hyprpm)'
 arch=(aarch64 x86_64)
