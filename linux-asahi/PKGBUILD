@@ -1,9 +1,9 @@
 # Maintainer: hitori-chan <hitori1403@gmail.com>
 
 _tree=linux
-_commit=55367f3b305f35117415dc48b13a36de5c41cc29
+_commit=3a71fb211ba9e5452352b93795c2d628ecff095a
 _kver=7.3.10
-_rev=269
+_rev=272
 pkgrel=1
 
 _m1n1_version=1.9.9
@@ -32,7 +32,7 @@ source=(
 )
 sha256sums=('SKIP'
             '653ac121b5a3a34356f10cc0c4aa3286f4e9be4a5927a5267efec0f3f38c1f41'
-            '4d5f69790cd55f6e66cd4adc68d6659cbbaaef1dbd185c4e2ae349ae11dbf948'
+            '11dfb6971ec13ee990d7e347bbb23b049349f4b030f399f7a2900ebd9b1e61f8'
             'e2318fa3ec58ba2d364fb9ba90af1488d4e4d7a3180d240ab096da595a73d555'
             '41d1966ef00e06cb41bb0b29b864d2b626ff68c9ac9e631b18e9ac734227ac72'
             '4d8a8f8b3b96f4d0c75892d5e6060c6b11cbcedf20702e74b8591e80b3fa94b7'

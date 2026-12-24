@@ -33,3 +33,8 @@ CONFIG_USERFAULTFD=y
 # the CPU's page compressor for zram (docs/cpu/CPU-MEMORY.md § Compressed swap)
 CONFIG_ZRAM_BACKEND_WKDM=y
 CONFIG_ZRAM_DEF_COMP_WKDM=y
+# Rust's calls of C inline helpers inlined too (one LLVM for clang and rustc)
+CONFIG_RUST_INLINE_HELPERS=y
+# the clock's time written back to the SMC's RTC once NTP has it, as Arch's kernel does
+CONFIG_RTC_SYSTOHC=y
+CONFIG_RTC_SYSTOHC_DEVICE="rtc0"
