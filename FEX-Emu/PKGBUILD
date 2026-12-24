@@ -5,7 +5,7 @@ pkgbase=FEX-Emu
 pkgname=FEX-Emu
 _fex=89de358992ff7d14a789010f320d067866d9697d
 pkgver=2612.1
-pkgrel=1
+pkgrel=2
 pkgdesc="Fast x86 emulation frontend"
 arch=(aarch64)
 url="https://github.com/FEX-Emu/FEX"
@@ -43,11 +43,13 @@ depends=(
 )
 source=("git+https://github.com/FEX-Emu/FEX.git#commit=${_fex}"
         "p3s.patch"
+        "restart-state.patch"
         "Config.json"
         "fex-rootfs.hook"
         "fex-rootfs.service"
         "fex-rootfs.sh")
 sha256sums=('SKIP'
+            'SKIP'
             'SKIP'
             'SKIP'
             'SKIP'
@@ -61,6 +63,7 @@ prepare() {
   git submodule update --init --recursive
 
   patch -p1 < ../../p3s.patch
+  patch -p1 < ../../restart-state.patch
   sed -i 's/^#define LG_PAGE .*/#define LG_PAGE 14/; s/^#define LG_HUGEPAGE .*/#define LG_HUGEPAGE 25/' \
     External/jemalloc_glibc/pregen/include/jemalloc/internal/jemalloc_internal_defs.h
   # For cherry-picking we need a git user with name and e-mail as committer

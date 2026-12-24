@@ -1,0 +1,648 @@
+FEXCore: the state before an instruction that stops
+
+An instruction that stops half way through (a store that hits a page with
+translated code, a fault a handler returns from) is run again from the state
+before it. That state was wrong in two ways:
+
+- `pop [mem]`, and `adc`, `sbb`, `rcl`, `rcr` to memory, had changed RSP or the
+  carry before the store. The store goes first now.
+- The carry was always read as the host's inverted one, but after `add`, `bt`,
+  `test` and the like it is not. Each guest instruction's mark says which.
+
+No instruction more at run time. x87 stores that pop keep the fault.
+
+The disk cache's version is one of our own (its top bit set), as the marks are
+stored with the code.
+
+diff --git a/FEXCore/Source/Interface/Context/Context.h b/FEXCore/Source/Interface/Context/Context.h
+index cce4d5113..4532a801b 100644
+--- a/FEXCore/Source/Interface/Context/Context.h
++++ b/FEXCore/Source/Interface/Context/Context.h
+@@ -152,7 +152,8 @@ public:
+   uint64_t GetGuestBlockEntry(FEXCore::Core::InternalThreadState* Thread) override;
+ 
+   uint64_t RestoreRIPFromHostPC(FEXCore::Core::InternalThreadState* Thread, uint64_t HostPC) override;
+-  uint32_t ReconstructCompactedEFLAGS(FEXCore::Core::InternalThreadState* Thread, bool WasInJIT, const uint64_t* HostGPRs, uint64_t PSTATE) override;
++  uint32_t ReconstructCompactedEFLAGS(FEXCore::Core::InternalThreadState* Thread, bool WasInJIT, const uint64_t* HostGPRs, uint64_t PSTATE,
++                                      uint64_t HostPC) override;
+   void SetFlagsFromCompactedEFLAGS(FEXCore::Core::InternalThreadState* Thread, uint32_t EFLAGS) override;
+ 
+   void ReconstructXMMRegisters(const FEXCore::Core::InternalThreadState* Thread, __uint128_t* XMM_Low, __uint128_t* YMM_High) override;
+diff --git a/FEXCore/Source/Interface/Core/Core.cpp b/FEXCore/Source/Interface/Core/Core.cpp
+index 9340b627b..746daadce 100644
+--- a/FEXCore/Source/Interface/Core/Core.cpp
++++ b/FEXCore/Source/Interface/Core/Core.cpp
+@@ -147,10 +147,13 @@ uint64_t ContextImpl::GetGuestBlockEntry(FEXCore::Core::InternalThreadState* Thr
+   return InlineTail ? InlineTail->RIP : 0;
+ }
+ 
+-uint64_t ContextImpl::RestoreRIPFromHostPC(FEXCore::Core::InternalThreadState* Thread, uint64_t HostPC) {
+-  const auto Frame = Thread->CurrentFrame;
+-  const uint64_t BlockBegin = Frame->State.InlineJITBlockHeader;
++struct GuestState {
++  uint64_t RIP;
++  bool CFInverted;
++};
++static std::optional<GuestState> FindGuestState(FEXCore::Core::InternalThreadState* Thread, uint64_t HostPC) {
+   auto [InlineHeader, InlineTail] = GetFrameBlockInfo(Thread->CurrentFrame);
++  const uint64_t BlockBegin = reinterpret_cast<uint64_t>(InlineHeader);
+ 
+   if (InlineHeader) {
+     // Check if the host PC is currently within a code block.
+@@ -159,16 +162,19 @@ uint64_t ContextImpl::RestoreRIPFromHostPC(FEXCore::Core::InternalThreadState* T
+     if (HostPC >= reinterpret_cast<uint64_t>(BlockBegin) && HostPC < reinterpret_cast<uint64_t>(BlockBegin + InlineTail->Size)) {
+ 
+       auto RIPEntry =
+-        reinterpret_cast<const uint8_t*>(Frame->State.InlineJITBlockHeader + InlineHeader->OffsetToBlockTail + InlineTail->OffsetToRIPEntries);
++        reinterpret_cast<const uint8_t*>(BlockBegin + InlineHeader->OffsetToBlockTail + InlineTail->OffsetToRIPEntries);
+ 
+       // Reconstruct RIP from JIT entries for this block.
+       uint64_t StartingHostPC = BlockBegin;
+       uint64_t StartingGuestRIP = InlineTail->RIP;
++      bool CFInverted = true;
+ 
+       for (uint32_t i = 0; i < InlineTail->NumberOfRIPEntries; ++i) {
+         auto Offset = FEXCore::Utils::vl64pair::Decode(RIPEntry);
+         RIPEntry += Offset.Size;
+-        if (HostPC >= (StartingHostPC + Offset.IntegerARMPC)) {
++        if (!Offset.IntegerARMPC && !Offset.IntegerX86RIP) {
++          CFInverted ^= true;
++        } else if (HostPC >= (StartingHostPC + Offset.IntegerARMPC)) {
+           // We are beyond this entry, keep going forward.
+           StartingHostPC += Offset.IntegerARMPC;
+           StartingGuestRIP += Offset.IntegerX86RIP;
+@@ -177,16 +183,22 @@ uint64_t ContextImpl::RestoreRIPFromHostPC(FEXCore::Core::InternalThreadState* T
+           break;
+         }
+       }
+-      return StartingGuestRIP;
++      return GuestState {StartingGuestRIP, CFInverted};
+     }
+   }
+ 
++  return std::nullopt;
++}
++
++uint64_t ContextImpl::RestoreRIPFromHostPC(FEXCore::Core::InternalThreadState* Thread, uint64_t HostPC) {
++  const auto State = FindGuestState(Thread, HostPC);
++
+   // Fallback to what is stored in the RIP currently.
+-  return Frame->State.rip;
++  return State ? State->RIP : Thread->CurrentFrame->State.rip;
+ }
+ 
+ uint32_t ContextImpl::ReconstructCompactedEFLAGS(FEXCore::Core::InternalThreadState* Thread, bool WasInJIT, const uint64_t* HostGPRs,
+-                                                 uint64_t PSTATE) {
++                                                 uint64_t PSTATE, uint64_t HostPC) {
+   const auto Frame = Thread->CurrentFrame;
+   uint32_t EFLAGS {};
+ 
+@@ -214,6 +226,11 @@ uint32_t ContextImpl::ReconstructCompactedEFLAGS(FEXCore::Core::InternalThreadSt
+     // Packed in to the same bit locations as RFLAG_NZCV_LOC.
+     Packed_NZCV = PSTATE;
+ 
++    // Between two instructions of a block the carry may be either way round.
++    if (const auto State = FindGuestState(Thread, HostPC); State && !State->CFInverted) {
++      Packed_NZCV ^= 1U << IR::OpDispatchBuilder::IndexNZCV(X86State::RFLAG_CF_RAW_LOC);
++    }
++
+     // If we were in the JIT then PF and AF are in registers.
+     // Move them to the CPUState frame now.
+     Frame->State.pf_raw = HostGPRs[CPU::REG_PF.Idx()];
+@@ -640,9 +657,8 @@ ContextImpl::GenerateIR(FEXCore::Core::InternalThreadState* Thread, uint64_t Gue
+         // that more explicitly later.
+         Thread->OpDispatcher->FlushRegisterCache(true);
+ 
+-        if (ExtendedDebugInfo || Thread->OpDispatcher->CanHaveSideEffects(TableInfo, DecodedInfo)) {
+-          Thread->OpDispatcher->_GuestOpcode(InstAddress - GuestRIP);
+-        }
++        Thread->OpDispatcher->StartGuestOpcode(InstAddress - GuestRIP,
++                                               ExtendedDebugInfo || Thread->OpDispatcher->CanHaveSideEffects(TableInfo, DecodedInfo));
+ 
+         if (Config.SMCChecks == FEXCore::Config::CONFIG_SMC_FULL || Block.ForceFullSMCDetection) {
+           auto ExistingCodePtr = reinterpret_cast<uint8_t*>(Block.Entry + BlockInstructionsLength);
+diff --git a/FEXCore/Source/Interface/Core/DiskCache.h b/FEXCore/Source/Interface/Core/DiskCache.h
+index 257222a16..7c745e79f 100644
+--- a/FEXCore/Source/Interface/Core/DiskCache.h
++++ b/FEXCore/Source/Interface/Core/DiskCache.h
+@@ -254,7 +254,8 @@ namespace DiskCache {
+   // The current version of the diskcache.
+   // This must be changed any time codegen changes occur!
+   // Be aware of the impact of changing this frequently!
+-  static constexpr uint16_t FormatVersion = 52;
++  // The high bit is the fork's: upstream's own count must never name a cache that this code wrote.
++  static constexpr uint16_t FormatVersion = 0x8000 | 52;
+ 
+   static constexpr uint32_t LOOKUP_KEY_MAX_BUCKET_DEPTH = 500;
+ 
+diff --git a/FEXCore/Source/Interface/Core/JIT/DebugData.h b/FEXCore/Source/Interface/Core/JIT/DebugData.h
+index ffbd9f765..21b9d34ae 100644
+--- a/FEXCore/Source/Interface/Core/JIT/DebugData.h
++++ b/FEXCore/Source/Interface/Core/JIT/DebugData.h
+@@ -19,6 +19,7 @@ struct DebugDataSubblock {
+ struct DebugDataGuestOpcode {
+   uint64_t GuestEntryOffset;
+   ptrdiff_t HostEntryOffset;
++  bool CFInverted {true}; ///< The form at a block's entry and end
+ };
+ 
+ /**
+diff --git a/FEXCore/Source/Interface/Core/JIT/JIT.cpp b/FEXCore/Source/Interface/Core/JIT/JIT.cpp
+index fa9c8c880..a538479c0 100644
+--- a/FEXCore/Source/Interface/Core/JIT/JIT.cpp
++++ b/FEXCore/Source/Interface/Core/JIT/JIT.cpp
+@@ -1075,23 +1075,34 @@ CPUBackend::CompiledCode Arm64JITCore::EmitJITCode(uint64_t Entry, uint64_t Size
+   //   // How much to offset the RIP from the previous entry.
+   //   FEXCore::Utils::vl64 GuestRIPOffset;
+   // };
++  // Both zero: the host's carry changes between its two forms. It is inverted at the first entry.
+ 
+   const auto JITRIPEntriesBegin = JITBlockTailLocation + sizeof(JITBlockTail);
+   auto JITRIPEntriesLocation = JITRIPEntriesBegin;
+ 
+   {
+     // Store the RIP entries.
+-    JITBlockTail.NumberOfRIPEntries = DebugData->GuestOpcodes.size();
++    JITBlockTail.NumberOfRIPEntries = 0;
+     JITBlockTail.OffsetToRIPEntries = JITRIPEntriesBegin - JITBlockTailLocation;
+     uintptr_t CurrentRIPOffset = 0;
+     uint64_t CurrentPCOffset = 0;
++    bool CFInverted = true;
+ 
+     for (size_t i = 0; i < DebugData->GuestOpcodes.size(); i++) {
+       const auto& GuestOpcode = DebugData->GuestOpcodes[i];
+       int64_t HostPCOffset = GuestOpcode.HostEntryOffset - CurrentPCOffset;
+       int64_t GuestRIPOffset = GuestOpcode.GuestEntryOffset - CurrentRIPOffset;
+ 
+-      JITRIPEntriesLocation += FEXCore::Utils::vl64pair::Encode(JITRIPEntriesLocation, HostPCOffset, GuestRIPOffset);
++      if (HostPCOffset || GuestRIPOffset) {
++        JITRIPEntriesLocation += FEXCore::Utils::vl64pair::Encode(JITRIPEntriesLocation, HostPCOffset, GuestRIPOffset);
++        ++JITBlockTail.NumberOfRIPEntries;
++      }
++      if (GuestOpcode.CFInverted != CFInverted) {
++        // A pair of zeroes: from here on the host's carry is the other way round.
++        JITRIPEntriesLocation += FEXCore::Utils::vl64pair::Encode(JITRIPEntriesLocation, 0, 0);
++        ++JITBlockTail.NumberOfRIPEntries;
++        CFInverted = GuestOpcode.CFInverted;
++      }
+ 
+       CurrentPCOffset = GuestOpcode.HostEntryOffset;
+       CurrentRIPOffset = GuestOpcode.GuestEntryOffset;
+diff --git a/FEXCore/Source/Interface/Core/JIT/MiscOps.cpp b/FEXCore/Source/Interface/Core/JIT/MiscOps.cpp
+index d15ef9aee..b3f706418 100644
+--- a/FEXCore/Source/Interface/Core/JIT/MiscOps.cpp
++++ b/FEXCore/Source/Interface/Core/JIT/MiscOps.cpp
+@@ -42,7 +42,7 @@ DEF_OP(WFET) {
+ DEF_OP(GuestOpcode) {
+   auto Op = IROp->C<IR::IROp_GuestOpcode>();
+   // metadata
+-  DebugData->GuestOpcodes.push_back({Op->GuestEntryOffset, GetCursorAddress<uint8_t*>() - CodeData.BlockBegin});
++  DebugData->GuestOpcodes.push_back({Op->GuestEntryOffset, GetCursorAddress<uint8_t*>() - CodeData.BlockBegin, Op->CFInverted});
+ }
+ 
+ DEF_OP(Fence) {
+diff --git a/FEXCore/Source/Interface/Core/OpcodeDispatcher.cpp b/FEXCore/Source/Interface/Core/OpcodeDispatcher.cpp
+index 356fc3bb1..899123500 100644
+--- a/FEXCore/Source/Interface/Core/OpcodeDispatcher.cpp
++++ b/FEXCore/Source/Interface/Core/OpcodeDispatcher.cpp
+@@ -250,6 +250,12 @@ void OpDispatchBuilder::ADCOp(OpcodeArgs, uint32_t SrcIndex, bool DestRAX) {
+     Before = LoadSourceGPR(Op, Op->Dest, Op->Flags, {.AllowUpperGarbage = true});
+   }
+ 
++  // The store goes first: if it stops, the instruction runs again and has to find its carry.
++  const bool ToMemory = !DestRAX && !DestIsLockedMem(Op) && !Op->Dest.IsGPR();
++  if (ToMemory) {
++    StoreResultGPR(Op, Add(OpSize, Before, IncrementByCarry(OpSize, Src)));
++  }
++
+   Ref Result;
+   if (!DestIsLockedMem(Op) && Op->Src[SrcIndex].IsLiteral() && Op->Src[SrcIndex].Literal() == 0 && Size >= OpSize::i32Bit) {
+     HandleNZCV_RMW();
+@@ -264,7 +270,7 @@ void OpDispatchBuilder::ADCOp(OpcodeArgs, uint32_t SrcIndex, bool DestRAX) {
+ 
+   if (DestRAX) {
+     StoreGPRResultWithZExtSemantics(X86State::REG_RAX, Result, OpSizeFromDst(Op));
+-  } else if (!DestIsLockedMem(Op)) {
++  } else if (!ToMemory && !DestIsLockedMem(Op)) {
+     StoreResultGPR(Op, Result);
+   }
+ }
+@@ -291,11 +297,17 @@ void OpDispatchBuilder::SBBOp(OpcodeArgs, uint32_t SrcIndex, bool DestRAX) {
+     Before = LoadSourceGPR(Op, Op->Dest, Op->Flags, {.AllowUpperGarbage = true});
+   }
+ 
++  // The store goes first, as in ADCOp.
++  const bool ToMemory = !DestRAX && !DestIsLockedMem(Op) && !Op->Dest.IsGPR();
++  if (ToMemory) {
++    StoreResultGPR(Op, Sub(OpSize, Before, IncrementByCarry(OpSize, Src)));
++  }
++
+   Result = CalculateFlags_SBB(Size, Before, Src);
+ 
+   if (DestRAX) {
+     StoreGPRResultWithZExtSemantics(X86State::REG_RAX, Result, OpSizeFromDst(Op));
+-  } else if (!DestIsLockedMem(Op)) {
++  } else if (!ToMemory && !DestIsLockedMem(Op)) {
+     StoreResultGPR(Op, Result);
+   }
+ }
+@@ -401,8 +413,20 @@ void OpDispatchBuilder::PUSHSegmentOp(OpcodeArgs, uint32_t SegmentReg) {
+ }
+ 
+ void OpDispatchBuilder::POPOp(OpcodeArgs) {
+-  Ref Value = Pop(OpSizeFromSrc(Op));
++  const auto Size = OpSizeFromSrc(Op);
++  if (Op->Dest.IsGPR()) {
++    Ref Value = Pop(Size);
++    StoreResultGPR(Op, Value);
++    return;
++  }
++
++  // The address is worked out with the new stack pointer, but a store that stops leaves the old one: the instruction runs again.
++  const auto GPRSize = GetGPROpSize();
++  Ref SP = LoadGPRRegister(X86State::REG_RSP);
++  Ref Value = _LoadMemGPR(Size, SP, Size);
++  StoreGPRRegister(X86State::REG_RSP, Add(GPRSize, SP, IR::OpSizeToSize(Size)));
+   StoreResultGPR(Op, Value);
++  StoreGPRRegister(X86State::REG_RSP, Add(GPRSize, SP, IR::OpSizeToSize(Size)));
+ }
+ 
+ void OpDispatchBuilder::POPAOp(OpcodeArgs) {
+@@ -2011,8 +2035,13 @@ void OpDispatchBuilder::RCROp1Bit(OpcodeArgs) {
+   auto CF = GetRFLAG(FEXCore::X86State::RFLAG_CF_RAW_LOC);
+   Ref Res;
+ 
++  // To memory, the store goes before any flag: if it stops, the instruction runs again and has to find its carry.
++  const bool ToMemory = !Op->Dest.IsGPR();
++
+   // Our new CF will be bit 0 of the source. Set upfront to avoid a move.
+-  SetCFDirect(Dest, 0, true);
++  if (!ToMemory) {
++    SetCFDirect(Dest, 0, true);
++  }
+ 
+   uint32_t Shift = 1;
+ 
+@@ -2028,6 +2057,9 @@ void OpDispatchBuilder::RCROp1Bit(OpcodeArgs) {
+   }
+ 
+   StoreResultGPR(Op, Res);
++  if (ToMemory) {
++    SetCFDirect(Dest, 0, true);
++  }
+ 
+   // OF is the top two MSBs XOR'd together
+   // Only when Shift == 1, it is undefined otherwise
+@@ -2042,15 +2074,15 @@ void OpDispatchBuilder::RCROp8x1Bit(OpcodeArgs) {
+   const auto SizeBit = GetSrcBitSize(Op);
+   auto CF = GetRFLAG(FEXCore::X86State::RFLAG_CF_RAW_LOC);
+ 
+-  // Our new CF will be bit (Shift - 1) of the source
+-  SetCFDirect(Dest, 0, true);
+-
+   // Rotate and insert CF in the upper bit
+   Ref Res = _Bfe(OpSize::i32Bit, 7, 1, Dest);
+   Res = _Bfi(OpSize::i32Bit, 1, 7, Res, CF);
+ 
+   StoreResultGPR(Op, Res);
+ 
++  // Our new CF will be bit (Shift - 1) of the source. Only after the store: if that stops, the instruction runs again with its carry.
++  SetCFDirect(Dest, 0, true);
++
+   // OF is the top two MSBs XOR'd together
+   SetRFLAG<FEXCore::X86State::RFLAG_OF_RAW_LOC>(_XorShift(OpSize::i32Bit, Res, Res, ShiftType::LSR, 1), SizeBit - 2, true);
+ }
+@@ -2090,11 +2122,20 @@ void OpDispatchBuilder::RCROp(OpcodeArgs, bool UseRCX) {
+         Res = _Orlshl(OpSize, Res, Dest, Size + 1 - Const);
+       }
+ 
++      // As in RCROp1Bit
++      const bool ToMemory = !Op->Dest.IsGPR();
++
+       // Our new CF will be bit (Shift - 1) of the source.
+-      SetCFDirect(Dest, Const - 1, true);
++      if (!ToMemory) {
++        SetCFDirect(Dest, Const - 1, true);
++      }
+ 
+       // Since shift != 0 we can inject the CF
+       Res = _Orlshl(OpSize, Res, CF, Size - Const);
++      StoreResultGPR(Op, Res);
++      if (ToMemory) {
++        SetCFDirect(Dest, Const - 1, true);
++      }
+ 
+       // OF is the top two MSBs XOR'd together
+       // Only when Shift == 1, it is undefined otherwise
+@@ -2102,8 +2143,6 @@ void OpDispatchBuilder::RCROp(OpcodeArgs, bool UseRCX) {
+         auto Xor = _XorShift(OpSize, Res, Res, ShiftType::LSR, 1);
+         SetRFLAG<FEXCore::X86State::RFLAG_OF_RAW_LOC>(Xor, Size - 2, true);
+       }
+-
+-      StoreResultGPR(Op, Res);
+       return;
+     }
+   }
+@@ -2137,17 +2176,16 @@ void OpDispatchBuilder::RCROp(OpcodeArgs, bool UseRCX) {
+       // Our new CF will be bit (Shift - 1) of the source. this is hoisted up to
+       // avoid the need to copy the source. Again, the Lshr absorbs the masking.
+       auto NewCF = _Lshr(OpSize, Dest, Sub(OpSize, Src, 1));
+-      SetCFDirect(NewCF, 0, true);
+ 
+       // Since shift != 0 we can inject the CF
+       Res = _Or(OpSize, Res, _Lshl(OpSize, CF, NegSrc));
++      StoreResultGPR(Op, Res);
++      SetCFDirect(NewCF, 0, true);
+ 
+       // OF is the top two MSBs XOR'd together
+       // Only when Shift == 1, it is undefined otherwise
+       auto Xor = _XorShift(OpSize, Res, Res, ShiftType::LSR, 1);
+       SetRFLAG<FEXCore::X86State::RFLAG_OF_RAW_LOC>(Xor, Size - 2, true);
+-
+-      StoreResultGPR(Op, Res);
+     },
+     OpSizeFromSrc(Op) == OpSize::i32Bit ? std::make_optional(&OpDispatchBuilder::ZeroShiftResult) : std::nullopt);
+ }
+@@ -2273,6 +2311,7 @@ void OpDispatchBuilder::RCLOp1Bit(OpcodeArgs) {
+   // Rotate left and insert CF in to lowest bit
+   // TODO: Use `adc Res, xzr, Dest, lsl 1` to save an instruction
+   Ref Res = _Orlshl(OpSize, CF, Dest, 1);
++  StoreResultGPR(Op, Res);
+ 
+   // Our new CF will be the top bit of the source
+   SetCFDirect(Dest, Size - 1, true);
+@@ -2280,8 +2319,6 @@ void OpDispatchBuilder::RCLOp1Bit(OpcodeArgs) {
+   // OF is the top two MSBs XOR'd together
+   // Top two MSBs is CF and top bit of result
+   SetRFLAG<FEXCore::X86State::RFLAG_OF_RAW_LOC>(_Xor(OpSize, Res, Dest), Size - 1, true);
+-
+-  StoreResultGPR(Op, Res);
+ }
+ 
+ void OpDispatchBuilder::RCLOp(OpcodeArgs, bool UseRCX) {
+@@ -2319,11 +2356,20 @@ void OpDispatchBuilder::RCLOp(OpcodeArgs, bool UseRCX) {
+         Res = _Orlshr(OpSize, Res, Dest, Size + 1 - Const);
+       }
+ 
++      // As in RCROp1Bit
++      const bool ToMemory = !Op->Dest.IsGPR();
++
+       // Our new CF will be bit (Shift - 1) of the source
+-      SetCFDirect(Dest, Size - Const, true);
++      if (!ToMemory) {
++        SetCFDirect(Dest, Size - Const, true);
++      }
+ 
+       // Since Shift != 0 we can inject the CF
+       Res = _Orlshl(OpSize, Res, CF, Const - 1);
++      StoreResultGPR(Op, Res);
++      if (ToMemory) {
++        SetCFDirect(Dest, Size - Const, true);
++      }
+ 
+       // OF is the top two MSBs XOR'd together
+       // Only when Shift == 1, it is undefined otherwise
+@@ -2331,8 +2377,6 @@ void OpDispatchBuilder::RCLOp(OpcodeArgs, bool UseRCX) {
+         auto NewOF = _Xor(OpSize, Res, Dest);
+         SetRFLAG<FEXCore::X86State::RFLAG_OF_RAW_LOC>(NewOF, Size - 1, true);
+       }
+-
+-      StoreResultGPR(Op, Res);
+       return;
+     }
+   }
+@@ -2360,12 +2404,13 @@ void OpDispatchBuilder::RCLOp(OpcodeArgs, bool UseRCX) {
+ 
+       // Our new CF will be bit (Shift - 1) of the source
+       auto NewCF = _Lshr(OpSize, Dest, NegSrc);
+-      SetCFDirect(NewCF, 0, true);
+ 
+       // Since Shift != 0 we can inject the CF. Shift absorbs the masking.
+       Ref CFShl = Sub(OpSize, Src, 1);
+       auto TmpCF = _Lshl(OpSize, CF, CFShl);
+       Res = _Or(OpSize, Res, TmpCF);
++      StoreResultGPR(Op, Res);
++      SetCFDirect(NewCF, 0, true);
+ 
+       // OF is the top two MSBs XOR'd together
+       // Only when Shift == 1, it is undefined otherwise
+@@ -2374,8 +2419,6 @@ void OpDispatchBuilder::RCLOp(OpcodeArgs, bool UseRCX) {
+       // and mask as part of the set after.
+       auto NewOF = _XorShift(OpSize, Res, NewCF, ShiftType::LSL, Size - 1);
+       SetRFLAG<FEXCore::X86State::RFLAG_OF_RAW_LOC>(NewOF, Size - 1, true);
+-
+-      StoreResultGPR(Op, Res);
+     },
+     OpSizeFromSrc(Op) == OpSize::i32Bit ? std::make_optional(&OpDispatchBuilder::ZeroShiftResult) : std::nullopt);
+ }
+diff --git a/FEXCore/Source/Interface/Core/OpcodeDispatcher.h b/FEXCore/Source/Interface/Core/OpcodeDispatcher.h
+index d3e523d9b..4d6b21ff5 100644
+--- a/FEXCore/Source/Interface/Core/OpcodeDispatcher.h
++++ b/FEXCore/Source/Interface/Core/OpcodeDispatcher.h
+@@ -147,6 +147,13 @@ public:
+     SetCurrentCodeBlock(it->second.BlockEntry);
+   }
+ 
++  void StartGuestOpcode(uint32_t EntryOffset, bool MayFault) {
++    GuestEntryOffset = EntryOffset;
++    if (MayFault) {
++      MarkGuestOpcode();
++    }
++  }
++
+   void StartNewBlock() {
+     // If we loaded flags but didn't change them, invalidate the cached copy and move on.
+     // Changes get stored out by CalculateDeferredFlags.
+@@ -1265,6 +1272,9 @@ public:
+     // At block boundaries, fix up the carry flag.
+     if (!SRAOnly) {
+       RectifyCarryInvert(CFInvertedABI);
++      if (MarkedCFInverted != CFInverted) {
++        MarkGuestOpcode();
++      }
+ 
+       // Also we can't trust the LastDef or PrevDef arrays accross block boundaries, so clear them as well.
+       for (auto& Def : RegCache.LastDef) {
+@@ -1454,6 +1464,14 @@ private:
+   // FEX convention for CF at the end of blocks: INVERTED.
+   const bool CFInvertedABI {true};
+ 
++  // The instruction being translated, and CFInverted as its last mark has it
++  uint32_t GuestEntryOffset {};
++  bool MarkedCFInverted {CFInvertedABI};
++  void MarkGuestOpcode() {
++    _GuestOpcode(GuestEntryOffset, CFInverted);
++    MarkedCFInverted = CFInverted;
++  }
++
+   fextl::map<uint64_t, JumpTargetInfo> JumpTargets;
+   bool HandledLock {false};
+   bool DecodeFailure {false};
+diff --git a/FEXCore/Source/Interface/IR/IR.json b/FEXCore/Source/Interface/IR/IR.json
+index 4b79cf35c..2fcbc2309 100644
+--- a/FEXCore/Source/Interface/IR/IR.json
++++ b/FEXCore/Source/Interface/IR/IR.json
+@@ -190,8 +190,8 @@
+         "JITDispatchOverride": "NoOp"
+       },
+ 
+-      "GuestOpcode u32:$GuestEntryOffset": {
+-        "Desc": ["Marks the beginning of a guest opcode"],
++      "GuestOpcode u32:$GuestEntryOffset, i1:$CFInverted": {
++        "Desc": ["Marks the beginning of a guest opcode, and which way round the host's carry is there"],
+         "HasSideEffects": true
+       },
+ 
+diff --git a/FEXCore/Source/Interface/IR/Passes/RedundantFlagCalculationElimination.cpp b/FEXCore/Source/Interface/IR/Passes/RedundantFlagCalculationElimination.cpp
+index dc44f1606..a80a1dbd7 100644
+--- a/FEXCore/Source/Interface/IR/Passes/RedundantFlagCalculationElimination.cpp
++++ b/FEXCore/Source/Interface/IR/Passes/RedundantFlagCalculationElimination.cpp
+@@ -462,22 +462,22 @@ CondClass DeadFlagCalculationEliminination::X86ToArmFloatCond(CondClass X86) {
+   // E would be "equal or unordered", no condition code.
+   // G would be "greater than or less than", no condition code.
+   //
+-  // SF/OF conditions are trivial and therefore shouldn't actually be generated
++  // SF/OF conditions are trivial and therefore shouldn't actually be generated.
++  // LE after AXFLAG is Z alone, "equal or unordered": arm64's LE takes "less than" too.
+   switch (X86) {
+   case CondClass::UGE /* A  */: return CondClass::FGE /* GE */;
+   case CondClass::UGT /* AE */: return CondClass::FGT /* GT */;
+   case CondClass::ULT /* B  */: return CondClass::SLT /* LT */;
+   case CondClass::ULE /* BE */: return CondClass::SLE /* LE */;
+-  case CondClass::SLE /* LE */: return CondClass::SLE /* LE */;
+   default: return CondClass::AL;
+   }
+ }
+ 
+ void DeadFlagCalculationEliminination::FoldBranch(IREmitter* IREmit, IRListView& CurrentIR, IROp_CondJump* Op, Ref CodeNode) {
+-  // Skip past StoreRegisters at the end -- they don't touch flags.
++  // Skip past StoreRegisters and marks at the end -- they don't touch flags.
+   auto PrevWrap = CodeNode->Header.Previous;
+-  while (CurrentIR.GetOp<IR::IROp_Header>(PrevWrap)->Op == OP_STOREREGISTER ||
+-         CurrentIR.GetOp<IR::IROp_Header>(PrevWrap)->Op == OP_STOREPF || CurrentIR.GetOp<IR::IROp_Header>(PrevWrap)->Op == OP_STOREAF) {
++  while (CurrentIR.GetOp<IR::IROp_Header>(PrevWrap)->Op == OP_STOREREGISTER || CurrentIR.GetOp<IR::IROp_Header>(PrevWrap)->Op == OP_STOREPF ||
++         CurrentIR.GetOp<IR::IROp_Header>(PrevWrap)->Op == OP_STOREAF || CurrentIR.GetOp<IR::IROp_Header>(PrevWrap)->Op == OP_GUESTOPCODE) {
+     PrevWrap = CurrentIR.GetNode(PrevWrap)->Header.Previous;
+   }
+ 
+diff --git a/FEXCore/include/FEXCore/Core/Context.h b/FEXCore/include/FEXCore/Core/Context.h
+index 7e1d30770..f9fe854ae 100644
+--- a/FEXCore/include/FEXCore/Core/Context.h
++++ b/FEXCore/include/FEXCore/Core/Context.h
+@@ -93,14 +93,16 @@ public:
+    * @param WasInJIT If the code was in the JIT at the time.
+    * @param HostGPRs The host Arm64 GPRs at the point of state inside the JIT.
+    * @param PSTATE The Arm64 PState value.
++   * @param HostPC Where in the JIT's code it was.
+    *
+-   * If WasInJIT is false then HostGPRs and PSTATE is ignored, with the assumption that the FEX JIT has already stored all state in to the
++   * If WasInJIT is false then HostGPRs, PSTATE and HostPC are ignored, with the assumption that the FEX JIT has already stored all state in to the
+    * ThreadState object.
+    *
+    * @return x86 EFLAGS reconstructed
+    */
+   FEX_DEFAULT_VISIBILITY virtual uint32_t
+-  ReconstructCompactedEFLAGS(FEXCore::Core::InternalThreadState* Thread, bool WasInJIT, const uint64_t* HostGPRs, uint64_t PSTATE) = 0;
++  ReconstructCompactedEFLAGS(FEXCore::Core::InternalThreadState* Thread, bool WasInJIT, const uint64_t* HostGPRs, uint64_t PSTATE,
++                             uint64_t HostPC) = 0;
+   ///< Sets FEX's internal EFLAGS representation to the passed in compacted form.
+   FEX_DEFAULT_VISIBILITY virtual void SetFlagsFromCompactedEFLAGS(FEXCore::Core::InternalThreadState* Thread, uint32_t EFLAGS) = 0;
+ 
+diff --git a/Source/Tools/LinuxEmulation/LinuxSyscalls/GdbServer.cpp b/Source/Tools/LinuxEmulation/LinuxSyscalls/GdbServer.cpp
+index b610cac68..cc5fc61d5 100644
+--- a/Source/Tools/LinuxEmulation/LinuxSyscalls/GdbServer.cpp
++++ b/Source/Tools/LinuxEmulation/LinuxSyscalls/GdbServer.cpp
+@@ -305,7 +305,7 @@ GdbServer::GDBContextDefinition GdbServer::GenerateContextDefinition(const FEX::
+   // Encode the GDB context definition
+   memcpy(&GDB.gregs[0], &state.gregs[0], sizeof(GDB.gregs));
+   GDB.rip = ThreadObject->Thread->CurrentFrame->State.rip;
+-  GDB.eflags = CTX->ReconstructCompactedEFLAGS(ThreadObject->Thread, false, nullptr, 0);
++  GDB.eflags = CTX->ReconstructCompactedEFLAGS(ThreadObject->Thread, false, nullptr, 0, 0);
+ 
+   for (size_t i = 0; i < FEXCore::Core::CPUState::NUM_MMS; ++i) {
+     memcpy(&GDB.mm[i], &state.mm[i], sizeof(GDB.mm[i]));
+diff --git a/Source/Tools/LinuxEmulation/LinuxSyscalls/SignalDelegator.cpp b/Source/Tools/LinuxEmulation/LinuxSyscalls/SignalDelegator.cpp
+index 345f4d834..21b4f8b24 100644
+--- a/Source/Tools/LinuxEmulation/LinuxSyscalls/SignalDelegator.cpp
++++ b/Source/Tools/LinuxEmulation/LinuxSyscalls/SignalDelegator.cpp
+@@ -150,7 +150,8 @@ void SignalDelegator::SpillSRA(FEXCore::Core::InternalThreadState* Thread, void*
+   }
+ 
+   uint32_t EFlags =
+-    CTX->ReconstructCompactedEFLAGS(Thread, true, ArchHelpers::Context::GetArmGPRs(ucontext), ArchHelpers::Context::GetArmPState(ucontext));
++    CTX->ReconstructCompactedEFLAGS(Thread, true, ArchHelpers::Context::GetArmGPRs(ucontext),
++                                    ArchHelpers::Context::GetArmPState(ucontext), ArchHelpers::Context::GetPc(ucontext));
+   CTX->SetFlagsFromCompactedEFLAGS(Thread, EFlags);
+ #endif
+ }
+@@ -375,7 +376,7 @@ bool SignalDelegator::HandleDispatcherGuestSignal(FEXCore::Core::InternalThreadS
+   siginfo_t* HostSigInfo = reinterpret_cast<siginfo_t*>(info);
+ 
+   ContextBackup->OriginalRIP = Thread->CurrentFrame->State.rip;
+-  uint32_t eflags = CTX->ReconstructCompactedEFLAGS(Thread, false, nullptr, 0);
++  uint32_t eflags = CTX->ReconstructCompactedEFLAGS(Thread, false, nullptr, 0, 0);
+ 
+   if (Is64BitMode) {
+     NewGuestSP = SetupFrame_x64(Thread, ContextBackup, Frame, Signal, HostSigInfo, ucontext, GuestAction, GuestStack, NewGuestSP, eflags);
+diff --git a/Source/Windows/ARM64EC/Module.cpp b/Source/Windows/ARM64EC/Module.cpp
+index 476f9728a..8ab39d04a 100644
+--- a/Source/Windows/ARM64EC/Module.cpp
++++ b/Source/Windows/ARM64EC/Module.cpp
+@@ -533,7 +533,7 @@ static void ReconstructThreadState(FEXCore::Core::InternalThreadState* Thread, A
+   }
+ 
+   // Spill EFlags
+-  uint32_t EFlags = CTX->ReconstructCompactedEFLAGS(Thread, true, Context.X, Context.Cpsr);
++  uint32_t EFlags = CTX->ReconstructCompactedEFLAGS(Thread, true, Context.X, Context.Cpsr, Context.Pc);
+   CTX->SetFlagsFromCompactedEFLAGS(Thread, EFlags);
+ 
+   // TODO: These are super incorrect for debug registers.
+@@ -597,7 +597,7 @@ static ARM64_NT_CONTEXT StoreStateToPackedECContext(FEXCore::Core::InternalThrea
+ 
+   // NZCV+SS will be converted into EFlags by ntdll, the rest are lost during exception handling.
+   // See HandleGuestException
+-  uint32_t EFlags = CTX->ReconstructCompactedEFLAGS(Thread, false, nullptr, 0);
++  uint32_t EFlags = CTX->ReconstructCompactedEFLAGS(Thread, false, nullptr, 0, 0);
+   ECContext.Cpsr = 0;
+   ECContext.Cpsr |= (EFlags & (1U << FEXCore::X86State::RFLAG_TF_RAW_LOC)) ? (1U << 21) : 0;
+   ECContext.Cpsr |= (EFlags & (1U << FEXCore::X86State::RFLAG_OF_RAW_LOC)) ? (1U << 28) : 0;
+@@ -628,7 +628,7 @@ static void RaiseException(FEXCore::Core::InternalThreadState* Thread, const EXC
+   // X64 Windows always clears TF, DF and AF when handling an exception, restoring after.
+   // Current ARM64EC windows can only restore NZCV+SS when returning from an exception and other flags are left untouched from the handler context.
+   // TODO: Can extend wine to support this by mapping the remaining EFlags into reserved cpsr members.
+-  uint32_t EFlags = CTX->ReconstructCompactedEFLAGS(Thread, false, nullptr, 0);
++  uint32_t EFlags = CTX->ReconstructCompactedEFLAGS(Thread, false, nullptr, 0, 0);
+   EFlags &= ~(1 << FEXCore::X86State::RFLAG_TF_RAW_LOC);
+   CTX->SetFlagsFromCompactedEFLAGS(Thread, EFlags);
+ 
+@@ -732,7 +732,7 @@ extern "C" void SyncThreadContext(CONTEXT* Context) {
+                                                (1U << FEXCore::X86State::RFLAG_ZF_RAW_LOC) | (1U << FEXCore::X86State::RFLAG_SF_RAW_LOC) |
+                                                (1U << FEXCore::X86State::RFLAG_TF_RAW_LOC)};
+ 
+-  uint32_t StateEFlags = CTX->ReconstructCompactedEFLAGS(Thread, false, nullptr, 0);
++  uint32_t StateEFlags = CTX->ReconstructCompactedEFLAGS(Thread, false, nullptr, 0, 0);
+   Context->EFlags = (Context->EFlags & ECValidEFlagsMask) | (StateEFlags & ~ECValidEFlagsMask);
+   Exception::LoadStateFromECContext(Thread, *Context);
+ }
+diff --git a/Source/Windows/WOW64/Module.cpp b/Source/Windows/WOW64/Module.cpp
+index c0a35ae5f..8d2627b74 100644
+--- a/Source/Windows/WOW64/Module.cpp
++++ b/Source/Windows/WOW64/Module.cpp
+@@ -330,7 +330,7 @@ void StoreWowContextFromState(WOW64_CONTEXT* Context) {
+   Context->Esp = State.gregs[FEXCore::X86State::REG_RSP];
+ 
+   Context->Eip = State.rip;
+-  Context->EFlags = CTX->ReconstructCompactedEFLAGS(Thread, false, nullptr, 0);
++  Context->EFlags = CTX->ReconstructCompactedEFLAGS(Thread, false, nullptr, 0, 0);
+ 
+   Context->SegEs = State.es_idx;
+   Context->SegCs = State.cs_idx;
+@@ -399,7 +399,7 @@ void ReconstructThreadState(CONTEXT* Context) {
+   }
+ 
+   // Spill EFlags
+-  uint32_t EFlags = CTX->ReconstructCompactedEFLAGS(Thread, true, Context->X, Context->Cpsr);
++  uint32_t EFlags = CTX->ReconstructCompactedEFLAGS(Thread, true, Context->X, Context->Cpsr, Context->Pc);
+   CTX->SetFlagsFromCompactedEFLAGS(Thread, EFlags);
+ }
+ 
