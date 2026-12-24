@@ -1,14 +1,14 @@
 # Maintainer: hitori-chan <hitori1403@gmail.com>
 
-_ge=GE-Proton11-17
-_tag=$_ge-m3.2
-_wine=66fd96e326cbc1ca2eb2a09b09b12deaf01f963e
-_fex=18f5d523395020de468d61bccfbf7e790b8c416f
+_ge=GE-Proton11-19
+_tag=$_ge-m3.1
+_wine=7f082c6bc0fefc57c20b6081f65046a22ee8441e
+_fex=8d41b19f6c16bd2737722db1fc3230b1c2cc902f
 _staging=6cc805ea57132eeaf44764e9213823c9b8d0d300
 _mingw=llvm-mingw-20261020-ucrt-ubuntu-22.04-aarch64
-_dxvk=ac01fcec0d7d0ecd526694bcf6bbe1dd51f4e7b6
+_dxvk=882df4655e72c71a1a3da22405c86104b0357878
 pkgname=proton-ge-custom
-pkgver=11.17
+pkgver=11.19
 pkgrel=2
 pkgdesc='GE-Proton on a 16K kernel with per-process page sizes (P3S): its aarch64 release, Wine as a 4K process, our fixes'
 arch=('aarch64')
@@ -24,8 +24,8 @@ source=("https://github.com/GloriousEggroll/proton-ge-custom/releases/download/$
         "FEX::git+https://github.com/FEX-Emu/FEX.git#commit=$_fex"
         "dxvk::git+https://github.com/doitsujin/dxvk.git#commit=$_dxvk"
         "https://github.com/mstorsjo/llvm-mingw/releases/download/20261020/$_mingw.tar.xz")
-sha256sums=('7e1db4ebbea58f0240652703c58ec32d9c6dc57f9650a2670906295f3d917bcc'
-            '7dad19bc39af9e4d3fe0045fd42d403723ac9eb94c8c304923e7c887a1031d3e'
+sha256sums=('edc336d5538bec08a13a60a308ddf6b4062c0a39e5b5c01da627f44c08bf5a71'
+            'd8b325e37c9af9bb4560168255fe9a9031965472d39ca865294fa47b5a70f9fa'
             'SKIP'
             'SKIP'
             'SKIP'
@@ -45,7 +45,7 @@ prepare() {
         echo "a patch failed:"; find wine FEX -name '*.rej'; return 1
     fi
 
-    # DXVK as GE-Proton11-17 pins it (v3.2 and 24 commits), with GE's patches to it, by its section's markers; its
+    # DXVK as GE-Proton11-19 pins it (v3.2.1 and 8 commits), with GE's patches to it, by its section's markers; its
     # submodules first: the dxbc-spirv patches change files in subprojects/dxbc-spirv
     git -C dxvk submodule update --init --recursive --depth 1
     { sed -n '1,/^### (1) PREP SECTION ###$/p' $pp; sed -n '/^    pushd dxvk$/,/^    popd$/p' $pp; } > prep-dxvk.sh
