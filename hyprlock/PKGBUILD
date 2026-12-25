@@ -3,7 +3,7 @@
 
 pkgname=hyprlock
 pkgver=0.9.8
-pkgrel=1.1
+pkgrel=1.2
 pkgdesc='hyprland’s GPU-accelerated screen locking utility'
 arch=(aarch64 x86_64)
 url="https://github.com/hyprwm/$pkgname"
@@ -29,15 +29,18 @@ makedepends=(cmake
 backup=("etc/pam.d/$pkgname")
 _archive="$pkgname-$pkgver"
 # logind's LockedHint set while locked, so that pam_fprintd's terminal prompt never offers the finger meant for the
-# lock screen
+# lock screen; a crash at exit once the reader had been disconnected
 source=("$url/archive/v$pkgver/$_archive.tar.gz"
-        0001-core-set-logind-s-LockedHint-while-locked.patch)
+        0001-core-set-logind-s-LockedHint-while-locked.patch
+        0002-auth-drop-a-disconnected-reader-s-proxy-at-exit.patch)
 sha256sums=('5b6be889bf4ee1ef4f2fd61d798ae3f40c01a220a92e3abbef8fa4f520ecfc23'
-            '794d30a6170a12f75550f522e2ed4674d74e740bd793548c5d96c62a39f91f7a')
+            '794d30a6170a12f75550f522e2ed4674d74e740bd793548c5d96c62a39f91f7a'
+            'dbeae8a318dd0f90f152e0d0b2002f44a33d37e94b38dac0e53eb7afb85f29bf')
 
 prepare() {
 	cd "$_archive"
 	patch -Np1 -i ../0001-core-set-logind-s-LockedHint-while-locked.patch
+	patch -Np1 -i ../0002-auth-drop-a-disconnected-reader-s-proxy-at-exit.patch
 }
 
 build() {

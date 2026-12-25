@@ -1,0 +1,23 @@
+From: hitori-chan
+Subject: [PATCH] auth: drop a disconnected reader's proxy at exit
+
+A "verify-disconnected" (a sleep that takes the reader away) sets abort,
+and terminate() then leaves the device's proxy to CFingerprint's
+destructor, which runs at exit, after g_dbus and its connection are
+gone: the proxy's slots are released through the freed connection, and
+hyprlock dies of SIGBUS or SIGSEGV after it has unlocked.
+---
+ src/auth/Fingerprint.cpp | 2 ++
+ 1 file changed, 2 insertions(+)
+
+--- a/src/auth/Fingerprint.cpp
++++ b/src/auth/Fingerprint.cpp
+@@ -127,6 +127,8 @@
+ void CFingerprint::terminate() {
+     if (!m_sDBUSState.abort)
+         releaseDevice();
++    // the proxy refers to g_dbus' connection, which goes first
++    m_sDBUSState.device.reset();
+ }
+ 
+ bool CFingerprint::createDeviceProxy() {
