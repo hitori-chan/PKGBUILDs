@@ -2,12 +2,13 @@
 # asahi-alarm's asahi-scripts 20261023 with the fork's m3 branch: the asahi mkinitcpio hook's vendor firmware under
 # systemd's initramfs (a unit after the systemd hook, as dracut's 99asahi-firmware does), and the apple-sep hook: a
 # Touch ID keybag for the SEP driver's FIDO2 authenticator in the initramfs. Upstream's macsmc-battery units at
-# 0644 and update-m1n1's gzip without name or time are taken below them.
+# 0644 and update-m1n1's gzip without name or time are taken below them. systemd's mount rate limit no longer holds the
+# boot back a second or two.
 
 pkgname=asahi-scripts
 _base=20261023
-_commit=72a9375f1826118a79f75b580d307f76e115d14d
-pkgver=${_base}.4
+_commit=cd2fb095584b5de804e69465bb9640fc2ffd8b9b
+pkgver=${_base}.5
 pkgrel=1
 pkgdesc='Asahi Linux maintenance scripts'
 arch=('any')
@@ -15,7 +16,7 @@ url='https://github.com/hitori-chan/asahi-scripts'
 license=('MIT')
 source=("${pkgname}-${_commit}.tar.gz::https://github.com/hitori-chan/${pkgname}/archive/${_commit}.tar.gz")
 install=asahi-scripts.install
-sha256sums=('5bbe05bb98c97a6094085b5057ddaea660b5550823a82aa6ce0180731122591c')
+sha256sums=('5f77454ebec3c407cfc3a35a4e7fce90419e382df0bb688daad475764867436e')
 
 build() {
   cd "${srcdir}/${pkgname}-${_commit}"
