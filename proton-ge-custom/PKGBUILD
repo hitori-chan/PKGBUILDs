@@ -1,21 +1,22 @@
 # Maintainer: hitori-chan <hitori1403@gmail.com>
 
 _ge=GE-Proton11-19
-_tag=$_ge-m3.1
+_tag=$_ge-m3.2
 _wine=7f082c6bc0fefc57c20b6081f65046a22ee8441e
-_fex=8d41b19f6c16bd2737722db1fc3230b1c2cc902f
+_fex=1a5f14aa06f4afc078faaf7ac24455f6da3680b3
 _staging=6cc805ea57132eeaf44764e9213823c9b8d0d300
 _mingw=llvm-mingw-20261020-ucrt-ubuntu-22.04-aarch64
-_dxvk=882df4655e72c71a1a3da22405c86104b0357878
+_dxvk=104cf5c72298db77b12e86bb5159b1b6c077c1dc
 pkgname=proton-ge-custom
 pkgver=11.19
-pkgrel=2
+pkgrel=3
 pkgdesc='GE-Proton on a 16K kernel with per-process page sizes (P3S): its aarch64 release, Wine as a 4K process, our fixes'
 arch=('aarch64')
 url='https://github.com/hitori-chan/proton-ge-custom'
 license=('BSD-3-Clause' 'LGPL-2.1-or-later' 'MIT')
 depends=('python')
-makedepends=('autoconf' 'bison' 'clang' 'cmake' 'flex' 'git' 'glslang' 'libxkbcommon' 'lld' 'llvm' 'meson' 'ninja' 'perl' 'wayland')
+makedepends=('autoconf' 'bison' 'clang' 'cmake' 'dbus' 'flex' 'fontconfig' 'freetype2' 'git' 'glslang' 'libglvnd' 'libxkbcommon' 'lld' 'llvm'
+             'meson' 'ninja' 'perl' 'vulkan-icd-loader' 'wayland')
 options=('!debug' '!lto' '!strip')
 source=("https://github.com/GloriousEggroll/proton-ge-custom/releases/download/$_ge/$_ge-aarch64.tar.gz"
         "proton-ge-custom-$_tag.tar.gz::https://github.com/hitori-chan/proton-ge-custom/archive/refs/tags/$_tag.tar.gz"
@@ -25,12 +26,19 @@ source=("https://github.com/GloriousEggroll/proton-ge-custom/releases/download/$
         "dxvk::git+https://github.com/doitsujin/dxvk.git#commit=$_dxvk"
         "https://github.com/mstorsjo/llvm-mingw/releases/download/20261020/$_mingw.tar.xz")
 sha256sums=('edc336d5538bec08a13a60a308ddf6b4062c0a39e5b5c01da627f44c08bf5a71'
-            'd8b325e37c9af9bb4560168255fe9a9031965472d39ca865294fa47b5a70f9fa'
+            '42edc1a2dab02ea99bbc40859b52c71f4dc755f7a363789707e668a87af3e066'
             'SKIP'
             'SKIP'
             'SKIP'
             'SKIP'
             'ca16bb0f4f485876496fa46ad8d353c525eba57d0cf9e9e49ec1738fe4810151')
+
+# The Wine modules besides ntdll that the fork's patches change. kernelbase and wow64 go together: where the list of another
+# process's changes is full the one asks for a heavy flush, with which an older wow64 drops the queued ones. The rest: memmove
+_wine_dlls=(kernelbase wow64 msvcrt ucrtbase msvcr{80,90,100,110,120})
+
+# The libraries a Wine .so loads by name
+_loads() { strings -a "$1" | grep -E '^lib[A-Za-z0-9_+-]+\.so(\.[0-9]+)*$' | sort -u; }
 
 prepare() {
     ln -sfn "proton-ge-custom-$_tag/patches" patches
@@ -45,8 +53,9 @@ prepare() {
         echo "a patch failed:"; find wine FEX -name '*.rej'; return 1
     fi
 
-    # DXVK as GE-Proton11-19 pins it (v3.2.1 and 8 commits), with GE's patches to it, by its section's markers; its
-    # submodules first: the dxbc-spirv patches change files in subprojects/dxbc-spirv
+    # DXVK v3.2.1 and 11 commits, two past GE-Proton11-19's pin (1970773e: a draw dropped when its pipeline's compile ends
+    # between two loads), with GE's patches to it, by its section's markers; its submodules first: the dxbc-spirv patches
+    # change files in subprojects/dxbc-spirv
     git -C dxvk submodule update --init --recursive --depth 1
     { sed -n '1,/^### (1) PREP SECTION ###$/p' $pp; sed -n '/^    pushd dxvk$/,/^    popd$/p' $pp; } > prep-dxvk.sh
     grep -q '^    pushd dxvk$' prep-dxvk.sh || { echo "prep-dxvk.sh: no DXVK section in GE's script"; return 1; }
@@ -70,8 +79,12 @@ build() {
     (
         cd wine-build
         ../wine/configure --enable-archs=arm64ec,aarch64,i386 --with-mingw=clang --disable-tests --with-wayland
-        make dlls/ntdll/all
+        make $(printf 'dlls/%s/all ' ntdll "${_wine_dlls[@]}") dlls/win32u/win32u.so
     )
+    # configure leaves a feature out without a word where its header is missing
+    if ! diff <(_loads "$_ge-aarch64/files/lib/wine/aarch64-unix/win32u.so") <(_loads wine-build/dlls/win32u/win32u.so); then
+        echo "win32u.so does not load what GE's does"; return 1
+    fi
 
     # FEX's Unix side from the same commit as its DLLs: they share one call table, and the release's .so files
     # predate the calls a newer FEX adds (2611's CheckSupportsTPIDRRO_CPU), which then land past its end
@@ -80,6 +93,7 @@ build() {
 
     export PATH="$srcdir/$_mingw/bin:$PATH"
     local a="-DCMAKE_BUILD_TYPE=Release -DENABLE_FEXCORE_PROFILER=True -DENABLE_LTO=False -DBUILD_TESTING=False"
+    a+=" -DENABLE_OFFLINE_TELEMETRY=False"
     a+=" -DENABLE_JEMALLOC_GLIBC_ALLOC=False -DTUNE_CPU=none -DTUNE_ARCH=armv8.5-a -DCMAKE_TOOLCHAIN_FILE=$srcdir/FEX/Data/CMake/toolchain_mingw.cmake"
     a+=" -DOVERRIDE_VERSION=$(git -C FEX describe --abbrev=7) -DOVERRIDE_HASH=$(git -C FEX rev-parse --short=7 HEAD)"
     cmake -S FEX -B fex-wow64 -G Ninja -DMINGW_TRIPLE=aarch64-w64-mingw32 $a
@@ -110,8 +124,14 @@ package() {
 
     local w="$d/files/lib/wine"
     install -m 755 wine-build/dlls/ntdll/ntdll.so "$w/aarch64-unix/ntdll.so"
+    strip --strip-unneeded -o win32u.so wine-build/dlls/win32u/win32u.so
+    install -m 755 win32u.so "$w/aarch64-unix/win32u.so"
     install -m 644 wine-build/dlls/ntdll/aarch64-windows/ntdll.dll "$w/aarch64-windows/ntdll.dll"
-    install -m 644 wine-build/dlls/ntdll/i386-windows/ntdll.dll "$w/i386-windows/ntdll.dll"
+    install -m 644 wine-build/dlls/{ntdll/i386-windows/ntdll,kernelbase/i386-windows/kernelbase}.dll "$w/i386-windows/"
+    local m
+    for m in "${_wine_dlls[@]}"; do
+        install -m 644 "wine-build/dlls/$m/aarch64-windows/$m.dll" "$w/aarch64-windows/"
+    done
     install -m 644 fex-wow64/Bin/libwow64fex.dll fex-ec/Bin/libarm64ecfex.dll "$w/aarch64-windows/"
     install -m 755 fex-unix/libwow64fex.so fex-unix/libarm64ecfex.so "$w/aarch64-unix/"
 
