@@ -121,7 +121,8 @@ check() {
 }
 
 tag() {
-	git ls-tree --name-only origin/main | while read -r b; do
+	# -C: from a subdirectory, publish's, ls-tree lists that directory alone
+	git -C "$P" ls-tree --name-only origin/main | while read -r b; do
 		# a PKGBUILD that pins a commit of a fork here: the fork, the commit, the release (pkgver's rN, else pkgver)
 		set -- $(pb "$b" '${url:--} ${_commit:--} ${pkgver:--}')
 		case $1 in https://github.com/hitori-chan/*) [ "$2" != - ] || continue ;; *) continue ;; esac
