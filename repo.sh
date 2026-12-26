@@ -149,7 +149,12 @@ publish() {
 	# and the copy's packages whose PKGBUILD is gone
 	get=$(ls_db "$S/$DB.db" | while read -r f n b v; do
 		case $n in *-debug) continue ;; esac
-		[ -e "$(echo "$f" | tr : .)" ] || [ "$v" != "$(pb "$b" '${epoch:+$epoch:}$pkgver-$pkgrel')" ] || echo "$f"
+		w=$(pb "$b" '${epoch:+$epoch:}$pkgver-$pkgrel')
+		if [ "$v" != "$w" ]; then
+			[ -z "$w" ] || echo "$n: $v in pkg/${S##*/}, $w on origin/main: not published" >&2
+		else
+			[ -e "$(echo "$f" | tr : .)" ] || echo "$f"
+		fi
 	done)
 	gone=$(ls_db $DB.db | while read -r f n b _; do git cat-file -e "origin/main:$b/PKGBUILD" 2> /dev/null || echo "$n $f"; done)
 	[ "${DRY:-0}" = 0 ] || { echo "get:" $get && echo "drop:" $(echo "$gone" | cut -d' ' -f1) && exit; }
