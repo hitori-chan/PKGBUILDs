@@ -1,9 +1,9 @@
 # Maintainer: hitori-chan <hitori1403@gmail.com>
 
 _tree=linux
-_commit=3a71fb211ba9e5452352b93795c2d628ecff095a
+_commit=ba11ae15822c582019a05d5c22cc9ac229194a6b
 _kver=7.3.10
-_rev=272
+_rev=273
 pkgrel=1
 
 _m1n1_version=1.9.9
@@ -29,6 +29,7 @@ source=(
   m3-thp.conf
   m3-rt.conf
   m3-sep.conf
+  m3-audit.conf
 )
 sha256sums=('SKIP'
             '653ac121b5a3a34356f10cc0c4aa3286f4e9be4a5927a5267efec0f3f38c1f41'
@@ -36,7 +37,8 @@ sha256sums=('SKIP'
             'e2318fa3ec58ba2d364fb9ba90af1488d4e4d7a3180d240ab096da595a73d555'
             '41d1966ef00e06cb41bb0b29b864d2b626ff68c9ac9e631b18e9ac734227ac72'
             '4d8a8f8b3b96f4d0c75892d5e6060c6b11cbcedf20702e74b8591e80b3fa94b7'
-            '1167ac1ee17a60bde012bcd3a72c0dfd18e73d20d07c99cc95b044567bbd0de3')
+            '1167ac1ee17a60bde012bcd3a72c0dfd18e73d20d07c99cc95b044567bbd0de3'
+            '7874fc0bd7012fcfb210bfb49ba41e43629d8d2a19366d291a70c51c95d40e0c')
 export LLVM=1
 export KBUILD_BUILD_HOST=archlinux
 export KBUILD_BUILD_USER=$pkgbase
@@ -106,6 +108,7 @@ _package_kernel() {
   install -Dm644 "$srcdir/m3-thp.conf" "$pkgdir/usr/lib/tmpfiles.d/m3-thp.conf"
   install -Dm644 "$srcdir/m3-sep.conf" "$pkgdir/usr/lib/tmpfiles.d/m3-sep.conf"
   install -Dm644 "$srcdir/m3-rt.conf" "$pkgdir/usr/lib/sysctl.d/m3-rt.conf"
+  install -Dm644 "$srcdir/m3-audit.conf" "$pkgdir/usr/lib/systemd/journald.conf.d/m3-audit.conf"
 
   # remove build and source links
   rm -f "$modulesdir"/{source,build}
