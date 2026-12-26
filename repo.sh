@@ -157,7 +157,10 @@ publish() {
 			[ -e "$(echo "$f" | tr : .)" ] || echo "$f"
 		fi
 	done)
-	gone=$(ls_db $DB.db | while read -r f n b _; do git cat-file -e "origin/main:$b/PKGBUILD" 2> /dev/null || echo "$n $f"; done)
+	# a base's PKGBUILD gone, or a package it no longer makes (mesa's vulkan-gfxstream stayed at r397)
+	gone=$(ls_db $DB.db | while read -r f n b _; do
+		case " $(pb "$b" '${pkgname[@]}') " in *" $n "*) ;; *) echo "$n $f" ;; esac
+	done)
 	[ "${DRY:-0}" = 0 ] || { echo "get:" $get && echo "drop:" $(echo "$gone" | cut -d' ' -f1) && exit; }
 	for f in $get; do
 		g=$(echo "$f" | tr : .)
