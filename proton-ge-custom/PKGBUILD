@@ -1,15 +1,15 @@
 # Maintainer: hitori-chan <hitori1403@gmail.com>
 
-_ge=GE-Proton11-19
-_tag=$_ge-m3.2
-_wine=7f082c6bc0fefc57c20b6081f65046a22ee8441e
+_ge=GE-Proton11-20
+_tag=$_ge-m3.1
+_wine=1d4d61c60193012ae453001e4fe90708e13cbd49
 _fex=1a5f14aa06f4afc078faaf7ac24455f6da3680b3
 _staging=6cc805ea57132eeaf44764e9213823c9b8d0d300
 _mingw=llvm-mingw-20261020-ucrt-ubuntu-22.04-aarch64
 _dxvk=104cf5c72298db77b12e86bb5159b1b6c077c1dc
 pkgname=proton-ge-custom
-pkgver=11.19
-pkgrel=3
+pkgver=11.20
+pkgrel=1
 pkgdesc='GE-Proton on a 16K kernel with per-process page sizes (P3S): its aarch64 release, Wine as a 4K process, our fixes'
 arch=('aarch64')
 url='https://github.com/hitori-chan/proton-ge-custom'
@@ -25,8 +25,8 @@ source=("https://github.com/GloriousEggroll/proton-ge-custom/releases/download/$
         "FEX::git+https://github.com/FEX-Emu/FEX.git#commit=$_fex"
         "dxvk::git+https://github.com/doitsujin/dxvk.git#commit=$_dxvk"
         "https://github.com/mstorsjo/llvm-mingw/releases/download/20261020/$_mingw.tar.xz")
-sha256sums=('edc336d5538bec08a13a60a308ddf6b4062c0a39e5b5c01da627f44c08bf5a71'
-            '42edc1a2dab02ea99bbc40859b52c71f4dc755f7a363789707e668a87af3e066'
+sha256sums=('bc8b7ad6aba1995cd80f232e90b192dba5a56321fa753f6cedcaa60e56da9cb5'
+            'a0959ea1475cf7194b942853251caf1ff4cd230dbfd0c3c4bba130db3445f2d8'
             'SKIP'
             'SKIP'
             'SKIP'
@@ -53,8 +53,7 @@ prepare() {
         echo "a patch failed:"; find wine FEX -name '*.rej'; return 1
     fi
 
-    # DXVK v3.2.1 and 11 commits, two past GE-Proton11-19's pin (1970773e: a draw dropped when its pipeline's compile ends
-    # between two loads), with GE's patches to it, by its section's markers; its submodules first: the dxbc-spirv patches
+    # DXVK at GE's pin with GE's patches and ours, by its section's markers; its submodules first: the dxbc-spirv patches
     # change files in subprojects/dxbc-spirv
     git -C dxvk submodule update --init --recursive --depth 1
     { sed -n '1,/^### (1) PREP SECTION ###$/p' $pp; sed -n '/^    pushd dxvk$/,/^    popd$/p' $pp; } > prep-dxvk.sh
