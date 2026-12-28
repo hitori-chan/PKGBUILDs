@@ -242,8 +242,8 @@ package_mesa() {
     libxext
     libxshmfence
     libxxf86vm
-    llvm-libs
-    lm_sensors
+    llvm-libs libLLVM.so
+    lm_sensors libsensors.so
     spirv-tools
     wayland
     zlib
@@ -337,7 +337,7 @@ package_opencl-mesa() {
     libelf
     libgcc
     libstdc++
-    llvm-libs
+    llvm-libs libLLVM.so
     spirv-llvm-translator
     spirv-tools
     zlib
@@ -366,7 +366,7 @@ package_vulkan-asahi() {
   depends=(
     expat
     glibc
-    libdisplay-info
+    libdisplay-info libdisplay-info.so
     libdrm
     libgcc
     libstdc++
@@ -395,7 +395,7 @@ package_vulkan-broadcom() {
   depends=(
     expat
     glibc
-    libdisplay-info
+    libdisplay-info libdisplay-info.so
     libdrm
     libgcc
     libstdc++
@@ -424,7 +424,7 @@ package_vulkan-dzn() {
   depends=(
     expat
     glibc
-    libdisplay-info
+    libdisplay-info libdisplay-info.so
     libdrm
     libgcc
     libstdc++
@@ -453,7 +453,7 @@ package_vulkan-freedreno() {
   depends=(
     expat
     glibc
-    libdisplay-info
+    libdisplay-info libdisplay-info.so
     libdrm
     libgcc
     libstdc++
@@ -482,7 +482,7 @@ package_vulkan-intel() {
   depends=(
     expat
     glibc
-    libdisplay-info
+    libdisplay-info libdisplay-info.so
     libdrm
     libgcc
     libstdc++
@@ -511,7 +511,7 @@ package_vulkan-nouveau() {
   depends=(
     expat
     glibc
-    libdisplay-info
+    libdisplay-info libdisplay-info.so
     libdrm
     libelf
     libgcc
@@ -541,7 +541,7 @@ package_vulkan-panfrost() {
   depends=(
     expat
     glibc
-    libdisplay-info
+    libdisplay-info libdisplay-info.so
     libdrm
     libgcc
     libstdc++
@@ -570,7 +570,7 @@ package_vulkan-powervr() {
   depends=(
     expat
     glibc
-    libdisplay-info
+    libdisplay-info libdisplay-info.so
     libdrm
     libgcc
     libstdc++
@@ -599,7 +599,7 @@ package_vulkan-radeon() {
   depends=(
     expat
     glibc
-    libdisplay-info
+    libdisplay-info libdisplay-info.so
     libdrm
     libelf
     libgcc
@@ -607,7 +607,7 @@ package_vulkan-radeon() {
     libx11
     libxcb
     libxshmfence
-    llvm-libs
+    llvm-libs libLLVM.so
     spirv-tools
     systemd-libs
     vulkan-icd-loader
@@ -631,14 +631,14 @@ package_vulkan-swrast() {
   depends=(
     expat
     glibc
-    libdisplay-info
+    libdisplay-info libdisplay-info.so
     libdrm
     libgcc
     libstdc++
     libx11
     libxcb
     libxshmfence
-    llvm-libs
+    llvm-libs libLLVM.so
     spirv-tools
     systemd-libs
     vulkan-icd-loader
@@ -663,7 +663,7 @@ package_vulkan-virtio() {
   depends=(
     expat
     glibc
-    libdisplay-info
+    libdisplay-info libdisplay-info.so
     libdrm
     libgcc
     libx11
