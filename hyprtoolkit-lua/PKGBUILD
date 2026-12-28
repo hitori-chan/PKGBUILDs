@@ -2,7 +2,7 @@
 
 pkgname=hyprtoolkit-lua
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Lua 5.5 bindings for Hyprtoolkit (Hyprland 0.57 links it)'
 arch=(aarch64 x86_64)
 url="https://github.com/hyprwm/$pkgname"
