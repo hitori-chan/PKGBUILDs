@@ -12,7 +12,7 @@ arch=('aarch64')
 url="https://github.com/hitori-chan/MangoHud"
 license=('MIT' 'GPL-2.0-only')
 makedepends=('appstream' 'cmocka' 'dbus' 'git' 'glslang' 'gperf' 'libxnvctrl' 'libxrandr' 'meson' 'python-mako' 'vulkan-headers' 'wayland-protocols')
-depends=('dbus' 'fmt' 'glfw' 'hicolor-icon-theme' 'libdrm' 'libglvnd' 'libx11' 'libxkbcommon' 'mesa' 'python' 'python-matplotlib' 'python-numpy' 'systemd-libs' 'vulkan-icd-loader' 'wayland' 'yaml-cpp')
+depends=('dbus' 'fmt' 'glfw' 'hicolor-icon-theme' 'libdrm' 'libglvnd' 'libtraceevent' 'libtraceevent.so' 'libtracefs' 'libtracefs.so' 'libx11' 'libxkbcommon' 'mesa' 'python' 'python-matplotlib' 'python-numpy' 'systemd-libs' 'vulkan-icd-loader' 'wayland' 'yaml-cpp' 'libyaml-cpp.so')
 optdepends=('gamescope: Use MangoApp as an overlay within gamescope'
             'libxnvctrl: NVIDIA GPU stats by XNVCtrl')
 replaces=("$pkgname-common" "$pkgname-common-wayland" "$pkgname-common-x11" "mangoapp" "$pkgname-x11" "$pkgname-wayland")

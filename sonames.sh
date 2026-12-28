@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # sonames.sh FILE.pkg.tar.zst...: the libraries that the packages of one build link and none of them names in its
 #   depends by soname (libdisplay-info.so, which makepkg turns into libdisplay-info.so=3-64), where the library's
-#   package offers that. With a plain name pacman updates the library alone and the package no longer starts. Run
-#   where the build ran: the owners are the installed packages. Exit 1 if there are any. (repo.sh build, `m pkg`)
+#   package offers that: with a plain name pacman updates the library alone and the package no longer starts. Not the
+#   libraries that have stood still for ten years. Run where the build ran: the owners are the installed packages.
+#   Exit 1 if there are any. (repo.sh build, `m pkg`)
 set -eu
 export LC_ALL=C
 [ $# -gt 0 ] || { sed -n '/^# sonames/,/^set /{/^#/p}' "$0" >&2; exit 2; }
@@ -21,8 +22,11 @@ for f; do
 		sed -n 's/.*(NEEDED).*\[\(.*\.so\..*\)\]/\1/p' | sort -u > "$T/need"
 	while read -r l; do
 		o=$(pacman -Qqo "/usr/lib/$l" 2> /dev/null) || continue
-		# the toolchain's and the GL dispatch's never move
-		case $o in glibc | libgcc | libstdc++ | gcc-libs | libglvnd) continue ;; esac
+		# not those whose sonames have stood for ten years and more: naming them all says nothing
+		case $o in
+		glibc | libgcc | libstdc++ | gcc-libs | libglvnd | zlib | zstd | expat | glib2 | pam | systemd-libs | dbus | polkit) continue ;;
+		wayland | libxkbcommon | pixman | cairo | freetype2 | fontconfig | libpng | libgudev | alsa-lib | vulkan-icd-loader) continue ;;
+		esac
 		! grep -qxF "$o" "$T/own" || continue
 		b=${l%%.so.*}.so
 		pacman -Qi "$o" | sed -n 's/^Provides *: //p' | tr -s ' ' '\n' | grep -q "^$b=" || continue

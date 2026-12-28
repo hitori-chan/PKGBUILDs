@@ -351,7 +351,7 @@ package_pipewire-audio() {
     libfreeaptx libfreeaptx.so
     libgcc
     liblc3 liblc3.so
-    libldac libldacBT_enc.so
+    libldac libldacBT_enc.so libldacBT_abr.so
     libmysofa libmysofa.so
     libsndfile libsndfile.so
     libstdc++

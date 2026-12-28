@@ -39,7 +39,8 @@ depends=(
   squashfuse
   squashfs-tools
   erofs-utils
-  fmt
+  fmt libfmt.so
+  xxhash libxxhash.so
 )
 source=("git+https://github.com/FEX-Emu/FEX.git#commit=${_fex}"
         "p3s.patch"
