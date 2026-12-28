@@ -1,7 +1,7 @@
 # Maintainer: hitori-chan <hitori1403@gmail.com>
 
 _ge=GE-Proton11-20
-_tag=$_ge-m3.2
+_tag=$_ge-m3.3
 _wine=1d4d61c60193012ae453001e4fe90708e13cbd49
 _fex=1a5f14aa06f4afc078faaf7ac24455f6da3680b3
 _staging=6cc805ea57132eeaf44764e9213823c9b8d0d300
@@ -9,7 +9,7 @@ _mingw=llvm-mingw-20261020-ucrt-ubuntu-22.04-aarch64
 _dxvk=104cf5c72298db77b12e86bb5159b1b6c077c1dc
 pkgname=proton-ge-custom
 pkgver=11.20
-pkgrel=2
+pkgrel=3
 pkgdesc='GE-Proton on a 16K kernel with per-process page sizes (P3S): its aarch64 release, Wine as a 4K process, our fixes'
 arch=('aarch64')
 url='https://github.com/hitori-chan/proton-ge-custom'
@@ -26,7 +26,7 @@ source=("https://github.com/GloriousEggroll/proton-ge-custom/releases/download/$
         "dxvk::git+https://github.com/doitsujin/dxvk.git#commit=$_dxvk"
         "https://github.com/mstorsjo/llvm-mingw/releases/download/20261020/$_mingw.tar.xz")
 sha256sums=('bc8b7ad6aba1995cd80f232e90b192dba5a56321fa753f6cedcaa60e56da9cb5'
-            '41a60101955d6c1a9620b5bc3ab38139ed4fbe7b77480af4c054abb714b72593'
+            'e4cab2523aa6f48449288ce1b7f9550ef6af74cddaecd1ad87920cb06e4e67a3'
             'SKIP'
             'SKIP'
             'SKIP'
@@ -78,12 +78,15 @@ build() {
     (
         cd wine-build
         ../wine/configure --enable-archs=arm64ec,aarch64,i386 --with-mingw=clang --disable-tests --with-wayland
-        make $(printf 'dlls/%s/all ' ntdll "${_wine_dlls[@]}") dlls/win32u/win32u.so
+        make $(printf 'dlls/%s/all ' ntdll "${_wine_dlls[@]}") dlls/win32u/win32u.so dlls/winewayland.drv/winewayland.so
     )
     # configure leaves a feature out without a word where its header is missing
-    if ! diff <(_loads "$_ge-aarch64/files/lib/wine/aarch64-unix/win32u.so") <(_loads wine-build/dlls/win32u/win32u.so); then
-        echo "win32u.so does not load what GE's does"; return 1
-    fi
+    local so
+    for so in win32u/win32u winewayland.drv/winewayland; do
+        if ! diff <(_loads "$_ge-aarch64/files/lib/wine/aarch64-unix/${so#*/}.so") <(_loads "wine-build/dlls/$so.so"); then
+            echo "${so#*/}.so does not load what GE's does"; return 1
+        fi
+    done
 
     # FEX's Unix side from the same commit as its DLLs: they share one call table, and the release's .so files
     # predate the calls a newer FEX adds (2611's CheckSupportsTPIDRRO_CPU), which then land past its end
@@ -123,8 +126,11 @@ package() {
 
     local w="$d/files/lib/wine"
     install -m 755 wine-build/dlls/ntdll/ntdll.so "$w/aarch64-unix/ntdll.so"
-    strip --strip-unneeded -o win32u.so wine-build/dlls/win32u/win32u.so
-    install -m 755 win32u.so "$w/aarch64-unix/win32u.so"
+    local so
+    for so in win32u/win32u winewayland.drv/winewayland; do
+        strip --strip-unneeded -o "${so#*/}.so" "wine-build/dlls/$so.so"
+        install -m 755 "${so#*/}.so" "$w/aarch64-unix/"
+    done
     install -m 644 wine-build/dlls/ntdll/aarch64-windows/ntdll.dll "$w/aarch64-windows/ntdll.dll"
     install -m 644 wine-build/dlls/{ntdll/i386-windows/ntdll,kernelbase/i386-windows/kernelbase}.dll "$w/i386-windows/"
     local m
