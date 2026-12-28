@@ -8,7 +8,7 @@ pkgdesc='hyprland’s GPU-accelerated screen locking utility'
 arch=(aarch64 x86_64)
 url="https://github.com/hyprwm/$pkgname"
 license=(BSD-3-Clause)
-depends=(cairo # libcairo.so
+depends=(cairo libcairo.so
          libgcc # libgcc_s.so
          'libstdc++' # libstdc++.so
          glibc # libc.so libm.so

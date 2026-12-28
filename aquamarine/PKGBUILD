@@ -16,10 +16,10 @@ depends=(libgcc
          libdisplay-info libdisplay-info.so
          libdrm # libdrm.so
          libglvnd libEGL.so
-         libinput # libinput.so
+         libinput libinput.so
          mesa # libgbm.so
          opengl-driver
-         pixman
+         pixman libpixman-1.so
          seatd libseat.so
          systemd-libs libudev.so
          wayland libwayland-client.so

@@ -57,9 +57,9 @@ depends=(cairo # libcairo.so
          xorg-xwayland
          # sonames: an upgrade that bumps one (hyprgraphics' .so.6 -> .so.7) is refused until this is rebuilt,
          # not installed under a compositor that no longer starts
-         libEGL.so libGLESv2.so libaquamarine.so libcanberra.so libeis.so libgio-2.0.so libgobject-2.0.so
+         libEGL.so libGLESv2.so libaquamarine.so libcairo.so libcanberra.so libeis.so libgio-2.0.so libgobject-2.0.so
          libhyprcursor.so libhyprgraphics.so libhyprtoolkit.so libhyprtoolkit-lua.so libhyprutils.so libhyprwire.so
-         liblcms2.so libpango-1.0.so libpangocairo-1.0.so libpixman-1.so libre2.so libreadline.so libtomlplusplus.so
+         libinput.so liblcms2.so libpango-1.0.so libpangocairo-1.0.so libpixman-1.so libre2.so libreadline.so libtomlplusplus.so
          libuuid.so libwayland-server.so libxkbcommon.so
          # hyprpm builds plugins
          cmake

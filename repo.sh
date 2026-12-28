@@ -3,7 +3,8 @@
 # repo.sh build PKGBASE...: makepkg each PKGBASE in turn into pkg/<this machine's arch>, its local repository, in a
 #   clean Arch root of its own (pkg/root, brought up to date first): nothing is installed here, no sudo, and the
 #   packages link what `pacman -Syu` brings next, also when only their old builds hold it back. A PKGBASE finds the
-#   ones before it. The log is pkg/PKGBASE.log. Install: sudo pacman -Syu --config pkg/pacman.conf
+#   ones before it. The log is pkg/PKGBASE.log. A package that links a library whose soname it does not name fails
+#   (sonames.sh). Install: sudo pacman -Syu --config pkg/pacman.conf
 # repo.sh check: resolves each package of the local repository against Arch's current ones: a soname that moved on
 #   names the package to rebuild.
 # repo.sh publish ARCH: syncs the release ARCH, the pacman repository [hitori-chan], from the local repository
@@ -90,6 +91,7 @@ in_ns() {
 	[ $# = 0 ] || set -- $(chroot "$r" pacman -T "$@" || :)
 	[ $# = 0 ] || pac "$r" -S --asdeps "$@"
 	s=0 && run 'makepkg -f --noconfirm' || s=$?
+	[ $s != 0 ] || run '/repo/sonames.sh $(for f in $(makepkg --packagelist); do [ ! -f $f ] || echo $f; done)' || s=$?
 	umount -l "$r" && rm -rf --one-file-system "$T"
 	return $s
 }
