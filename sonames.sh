@@ -3,7 +3,8 @@
 # sonames.sh [-r ROOT] FILE.pkg.tar.zst...: the libraries that the packages of one build link and none of them names in its
 #   depends by soname (libdisplay-info.so, which makepkg turns into libdisplay-info.so=3-64), where the library's
 #   package offers that: with a plain name pacman updates the library alone and the package no longer starts. Not the
-#   libraries that have stood still for ten years. Run where the build ran: the owners are the installed packages,
+#   libraries that have stood still for ten years, nor what a Proton brings prebuilt: no rebuild here relinks that,
+#   and a pin would only hold back the system's update. Run where the build ran: the owners are the installed packages,
 #   or those in the chroot ROOT that built it, whose libraries this machine may not have yet.
 #   Exit 1 if there are any. (repo.sh build, `m pkg`)
 set -eu
@@ -21,7 +22,7 @@ for f; do
 	sed -n 's/^depend = //p' "$T/x/.PKGINFO" > "$T/dep"
 	n=$(sed -n 's/^pkgname = //p' "$T/x/.PKGINFO")
 	[ -d "$T/x/usr" ] || continue
-	find "$T/x/usr" -type f \( -name '*.so*' -o -perm -u+x \) -exec readelf -d {} + 2> /dev/null |
+	find "$T/x/usr" -path '*/steam/compatibilitytools.d' -prune -o -type f \( -name '*.so*' -o -perm -u+x \) -exec readelf -d {} + 2> /dev/null |
 		sed -n 's/.*(NEEDED).*\[\(.*\.so\..*\)\]/\1/p' | sort -u > "$T/need"
 	while read -r l; do
 		o=$(pacman ${R:+-r "$R"} -Qqo "$R/usr/lib/$l" 2> /dev/null) || continue
