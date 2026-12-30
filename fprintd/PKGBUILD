@@ -3,9 +3,9 @@
 
 pkgname=fprintd
 _tree=fprintd
-_commit=9bad064ca018ce3b2c9e0eebb069415a7017e0eb
+_commit=b1fb98626f3cb37e87da797234d22fe7ed63b759
 _srcname=fprintd-$_commit
-pkgver=1.94.5.r13.g${_commit::8}
+pkgver=1.94.5.r14.g${_commit::8}
 pkgrel=1
 pkgdesc="D-Bus service to access fingerprint readers"
 url="https://github.com/hitori-chan/fprintd"
@@ -16,7 +16,7 @@ depends=(
   glib2
   glibc
   libgcc
-  "libfprint>=1.94.101"
+  "libfprint>=1.94.102"
   pam
   polkit
   systemd
@@ -34,7 +34,7 @@ makedepends=(
 )
 groups=(fprint)
 source=("$_srcname.tar.gz::https://github.com/hitori-chan/fprintd/archive/$_commit.tar.gz")
-sha256sums=('c6c0b84bc9a1b9a1df34e790e6b2b67cf96a3a01f09076b09be0a9753ca031a0')
+sha256sums=('d837ca1caffe200fd20126d097a3ac539c94ce54c2f7153dc1a763d19a105bf5')
 
 build() {
   local meson_options=(

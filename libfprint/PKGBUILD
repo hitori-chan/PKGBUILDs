@@ -4,9 +4,9 @@
 
 pkgname=libfprint
 _tree=libfprint
-_commit=19f66a346576f3bc611ac3caf42224a150fcdabd
+_commit=b6781ce78393ee78b40d750d98deb65c71f1bddd
 _srcname=libfprint-$_commit
-pkgver=1.94.101.r13.g${_commit::8}
+pkgver=1.94.102.r14.g${_commit::8}
 pkgrel=1
 pkgdesc="Library for fingerprint readers"
 url="https://github.com/hitori-chan/libfprint"
@@ -38,7 +38,7 @@ checkdepends=(
 provides=(libfprint-2.so)
 groups=(fprint)
 source=("$_srcname.tar.gz::https://github.com/hitori-chan/libfprint/archive/$_commit.tar.gz")
-sha256sums=('0b0e227a6bacece7bfdba309143401d2056bc39b04638db1e9e3fdf2aaeda192')
+sha256sums=('0bd339b2fddcbcac4ea703e683bdc0ac24eb2a4b14aebc4c5a7b2155aa2b2809')
 
 build() {
   local meson_options=(
