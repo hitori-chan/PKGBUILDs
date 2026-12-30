@@ -2,8 +2,8 @@
 
 pkgname=m1n1
 _tree=m1n1
-_commit=f50471e6fc0878419f18fe6695b96ee318f9f063
-pkgver=2.0.1.r25.g${_commit::8}
+_commit=ebb515204b92e4fdc8c09c7b3d59b8b400ca64d3
+pkgver=2.0.1.r26.g${_commit::8}
 pkgrel=1
 pkgdesc='Asahi Linux bootloader'
 _artwork_commit_id=80d14f8b6f485b310e305a84b4b806361518ddd1
@@ -11,7 +11,7 @@ _artwork_srcname=artwork-${_artwork_commit_id}
 _m1n1_srcname=m1n1-${_commit}
 arch=('aarch64')
 url='https://github.com/hitori-chan/m1n1'
-license=('MIT AND CC0-1.0 AND OFL-1.1-RFN AND Zlib AND (BSD-2-Clause OR GPL-2.0-or-later) AND (BSD-3-Clause OR GPL-2.0-or-later) AND (MIT OR Apache-2.0)')
+license=('GPL-2.0-or-later AND MIT AND CC0-1.0 AND OFL-1.1-RFN AND Zlib AND (BSD-2-Clause OR GPL-2.0-or-later) AND (BSD-3-Clause OR GPL-2.0-or-later) AND (MIT OR Apache-2.0)')
 makedepends=( imagemagick rust rust-src )
 source=(
   "artwork-${_artwork_commit_id}.tar.gz::https://github.com/AsahiLinux/artwork/archive/${_artwork_commit_id}.tar.gz"
