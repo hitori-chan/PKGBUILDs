@@ -1,15 +1,16 @@
 # Maintainer: hitori-chan <hitori1403@gmail.com>
 
 _ge=GE-Proton11-20
-_tag=$_ge-m3.4
+_tag=$_ge-m3.5
 _wine=1d4d61c60193012ae453001e4fe90708e13cbd49
-_fex=1a5f14aa06f4afc078faaf7ac24455f6da3680b3
+_fex=8e471a8be34f38c0a585257e6177caeb2f67a980
 _staging=6cc805ea57132eeaf44764e9213823c9b8d0d300
 _mingw=llvm-mingw-20261020-ucrt-ubuntu-22.04-aarch64
 _dxvk=104cf5c72298db77b12e86bb5159b1b6c077c1dc
+_ffmpeg=8.1
 pkgname=proton-ge-custom
 pkgver=11.20
-pkgrel=4
+pkgrel=5
 pkgdesc='GE-Proton on a 16K kernel with per-process page sizes (P3S): its aarch64 release, Wine as a 4K process, our fixes'
 arch=('aarch64')
 url='https://github.com/hitori-chan/proton-ge-custom'
@@ -24,21 +25,27 @@ source=("https://github.com/GloriousEggroll/proton-ge-custom/releases/download/$
         "wine-staging::git+https://github.com/wine-staging/wine-staging.git#commit=$_staging"
         "FEX::git+https://github.com/FEX-Emu/FEX.git#commit=$_fex"
         "dxvk::git+https://github.com/doitsujin/dxvk.git#commit=$_dxvk"
-        "https://github.com/mstorsjo/llvm-mingw/releases/download/20261020/$_mingw.tar.xz")
+        "https://github.com/mstorsjo/llvm-mingw/releases/download/20261020/$_mingw.tar.xz"
+        "https://ffmpeg.org/releases/ffmpeg-$_ffmpeg.tar.xz")
 sha256sums=('bc8b7ad6aba1995cd80f232e90b192dba5a56321fa753f6cedcaa60e56da9cb5'
-            'af7d04178fe6391b191ca64a5ffe1d50869dc77e5b5b5171ab6ff722c757726d'
+            '06875ea69bc718278a2eb70aada63f759a4064e4df1f7fb66649450faeafd975'
             'SKIP'
             'SKIP'
             'SKIP'
             'SKIP'
-            'ca16bb0f4f485876496fa46ad8d353c525eba57d0cf9e9e49ec1738fe4810151')
+            'ca16bb0f4f485876496fa46ad8d353c525eba57d0cf9e9e49ec1738fe4810151'
+            'b072aed6871998cce9b36e7774033105ca29e33632be5b6347f3206898e0756a')
 
 # The Wine modules besides ntdll that the fork's patches change. kernelbase and wow64 go together: where the list of another
 # process's changes is full the one asks for a heavy flush, with which an older wow64 drops the queued ones. The rest: memmove
 _wine_dlls=(kernelbase wow64 msvcrt ucrtbase msvcr{80,90,100,110,120})
+# Those that GE's commits after its release change, for 32-bit programs too; winedmo's Unix side goes with them
+_wine_dlls_ge=(mf evr wined3d)
 
 # The libraries a Wine .so loads by name
 _loads() { strings -a "$1" | grep -E '^lib[A-Za-z0-9_+-]+\.so(\.[0-9]+)*$' | sort -u; }
+# The FFmpeg libraries one is linked to
+_av() { readelf -d "$1" | grep -oE 'lib(av|sw)[a-z]+\.so\.[0-9]+' | sort; }
 
 prepare() {
     ln -sfn "proton-ge-custom-$_tag/patches" patches
@@ -74,11 +81,21 @@ prepare() {
 
 build() {
     unset CFLAGS CXXFLAGS LDFLAGS
+    # winedmo.so uses the FFmpeg that GE's release brings, older than Arch's: its headers from the same version's source,
+    # its libraries from the release
+    local av="$srcdir/$_ge-aarch64/files/lib/aarch64-linux-gnu"
+    (
+        cd "ffmpeg-$_ffmpeg"
+        ./configure --prefix="$srcdir/ffmpeg-inst" --disable-everything --disable-autodetect --disable-programs --disable-doc
+        make install-headers
+    )
     mkdir -p wine-build
     (
         cd wine-build
-        ../wine/configure --enable-archs=arm64ec,aarch64,i386 --with-mingw=clang --disable-tests --with-wayland
-        make $(printf 'dlls/%s/all ' ntdll "${_wine_dlls[@]}") dlls/win32u/win32u.so dlls/winewayland.drv/winewayland.so
+        FFMPEG_CFLAGS="-I$srcdir/ffmpeg-inst/include" FFMPEG_LIBS="-L$av -Wl,-rpath-link,$av,--allow-shlib-undefined -lavutil -lavformat -lavcodec" \
+            ../wine/configure --enable-archs=arm64ec,aarch64,i386 --with-mingw=clang --disable-tests --with-wayland --with-ffmpeg
+        make $(printf 'dlls/%s/all ' ntdll "${_wine_dlls[@]}" "${_wine_dlls_ge[@]}") \
+            dlls/win32u/win32u.so dlls/winewayland.drv/winewayland.so dlls/winedmo/winedmo.so
     )
     # configure leaves a feature out without a word where its header is missing
     local so
@@ -87,6 +104,9 @@ build() {
             echo "${so#*/}.so does not load what GE's does"; return 1
         fi
     done
+    if ! diff <(_av "$_ge-aarch64/files/lib/wine/aarch64-unix/winedmo.so") <(_av wine-build/dlls/winedmo/winedmo.so); then
+        echo "winedmo.so is not linked to GE's FFmpeg"; return 1
+    fi
 
     # FEX's Unix side from the same commit as its DLLs: they share one call table, and the release's .so files
     # predate the calls a newer FEX adds (2611's CheckSupportsTPIDRRO_CPU), which then land past its end
@@ -127,7 +147,7 @@ package() {
     local w="$d/files/lib/wine"
     install -m 755 wine-build/dlls/ntdll/ntdll.so "$w/aarch64-unix/ntdll.so"
     local so
-    for so in win32u/win32u winewayland.drv/winewayland; do
+    for so in win32u/win32u winewayland.drv/winewayland winedmo/winedmo; do
         strip --strip-unneeded -o "${so#*/}.so" "wine-build/dlls/$so.so"
         install -m 755 "${so#*/}.so" "$w/aarch64-unix/"
     done
@@ -136,6 +156,13 @@ package() {
     local m
     for m in "${_wine_dlls[@]}"; do
         install -m 644 "wine-build/dlls/$m/aarch64-windows/$m.dll" "$w/aarch64-windows/"
+    done
+    local p
+    for m in "${_wine_dlls_ge[@]}"; do
+        for p in i386 aarch64; do
+            "$_mingw/bin/llvm-strip" -o "$m-$p.dll" "wine-build/dlls/$m/$p-windows/$m.dll"
+            install -m 644 "$m-$p.dll" "$w/$p-windows/$m.dll"
+        done
     done
     install -m 644 fex-wow64/Bin/libwow64fex.dll fex-ec/Bin/libarm64ecfex.dll "$w/aarch64-windows/"
     install -m 755 fex-unix/libwow64fex.so fex-unix/libarm64ecfex.so "$w/aarch64-unix/"
