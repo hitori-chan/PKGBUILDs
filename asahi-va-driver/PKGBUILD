@@ -2,8 +2,8 @@
 
 pkgname=asahi-va-driver
 _tree=asahi-va-driver
-_commit=cda41ac6e7d5a80c3fa029c8613c43e4a3e13b55
-pkgver=2.0.r35
+_commit=f0ac39fc6e64f7f3579da18e3560ac479d75fb8b
+pkgver=2.0.r36
 pkgrel=1
 pkgdesc='VA-API driver for V4L2 stateless decoders, for the Apple Video Decoder'
 arch=('aarch64')
@@ -17,7 +17,7 @@ replaces=('libva-v4l2-request')
 source=(
   "asahi-va-driver-${_commit}.tar.gz::https://github.com/hitori-chan/asahi-va-driver/archive/${_commit}.tar.gz"
 )
-sha256sums=('f3dbde666a62fefd9727be98cd4f80ed6e49e4aa912d6cdcd34dc32d35946393')
+sha256sums=('8f75416366a419eb0b2352ba7bfce5e1dbdad4fbdeb0c8ee9c743620a94d6e72')
 
 build() {
   arch-meson "asahi-va-driver-${_commit}" build
